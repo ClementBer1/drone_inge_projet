@@ -49,9 +49,10 @@ class MapFusion(Node):
         P = lambda name, default: self.declare_parameter(name, default).value  # noqa: E731
         self.drones = [d.strip() for d in P('drones', 'uav_1,uav_2,uav_3').split(',') if d.strip()]
         size = float(P('size_m', 300.0))
-        self.obstacles = FusedGrid(size, float(P('obstacle_resolution', 0.5)))
+        obstacle_res = float(P('obstacle_resolution', 0.5))   # déclaré UNE fois (ROS l'exige)
+        self.obstacles = FusedGrid(size, obstacle_res)
         self.explored = FusedGrid(size, float(P('explored_resolution', 1.0)))
-        self.heights = FusedGrid(size, float(P('obstacle_resolution', 0.5)))
+        self.heights = FusedGrid(size, obstacle_res)
         self.share_size = float(P('share_size_m', 100.0))
         spacing = float(P('depart_espacement_m', 4.0))
         # Départs déclarés « x,y;x,y;... » (m, dans le repère du drone 1) ; vide = alignés
