@@ -8,7 +8,7 @@ radio:
     latency: 0.08           # s : délai de transmission
     jitter: 0.04            # s : variation aléatoire du délai (0 à 40 ms en plus)
     down_kbytes_s: 64.0     # ko/s par drone, drone -> sol (télémesure + cartes)
-    up_kbytes_s: 8.0        # ko/s par drone, sol -> drone (ordres)
+    up_kbytes_s: 16.0       # ko/s par drone, sol -> drone (ordres + cartes de la flotte)
     max_backlog: 2.0        # s de file d'attente au-delà desquelles le non-essentiel est abandonné
     # Position de l'antenne de la station. 0 = au point de départ du premier drone.
     antenna_lat: 0.0

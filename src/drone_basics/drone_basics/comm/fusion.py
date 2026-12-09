@@ -76,3 +76,16 @@ class FusedGrid:
         part = src[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
         np.maximum(self.data[y0:y1, x0:x1], part, out=self.data[y0:y1, x0:x1])
         return True
+
+    def crop(self, center, size_m):
+        """Morceau carré de la grille autour de center (m) : (tableau, coin bas gauche).
+        Coupé aux bords de la grille ; None si center est hors de la grille."""
+        h = int(round(size_m / 2.0 / self.res))
+        cx = int((center[0] - self.origin[0]) / self.res)
+        cy = int((center[1] - self.origin[1]) / self.res)
+        x0, y0 = max(cx - h, 0), max(cy - h, 0)
+        x1, y1 = min(cx + h, self.n), min(cy + h, self.n)
+        if x0 >= x1 or y0 >= y1:
+            return None
+        origin = (self.origin[0] + x0 * self.res, self.origin[1] + y0 * self.res)
+        return self.data[y0:y1, x0:x1].copy(), origin

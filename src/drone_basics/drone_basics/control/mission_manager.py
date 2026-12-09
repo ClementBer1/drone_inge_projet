@@ -14,6 +14,13 @@ Missions (topic mission/request, texte JSON {"mission": nom, ...réglages}) :
   land       Atterrissage d'urgence  : se pose immédiatement, là où il est
 Ordres courts (mission/command) : 'stop' (stationnaire), 'home', 'land'.
 
+Fouille (search, find) : réglage `zone` = [xmin, xmax, ymin, ymax] dans le repère du drone
+(la station au sol découpe une zone entre les drones) ; sinon carré de `size` autour du départ.
+
+Cartes partagées (essaim) : la base renvoie à chaque drone, autour de lui, les obstacles
+(carte/partagee, hauteurs) et les zones déjà vues (carte/vue_partagee) par TOUTE la flotte.
+Le drone les évite et ne refouille pas ce que les autres ont déjà vu.
+
 Liaison radio (essaim, paramètre link_timeout > 0) : la radio publie radio/sol à chaque
 message reçu du sol. Sans nouvelles du sol pendant link_timeout secondes en vol, le drone
 abandonne sa mission et revient vers la base ; dès que la liaison revient, il s'arrête en
@@ -37,6 +44,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Header, String
 from vision_msgs.msg import Detection3DArray
 
+from drone_basics.comm.codes import decode_heights
 from drone_basics.common.drone_files import per_drone_file
 from drone_basics.control.avoidance import BLOQUE, BUT_DANS_OBSTACLE, Avoider
 from drone_basics.control.exploration import ExplorationMap
@@ -336,9 +344,13 @@ class Search(Behavior):
 
     def __init__(self, m, p):
         super().__init__(m, p)
-        h = float(p.get('size', 30.0))                 # demi-côté de la zone, autour du départ
-        hx, hy = m.home[:2]
-        self.rect = (hx - h, hx + h, hy - h, hy + h)
+        zone = p.get('zone')                           # (xmin, xmax, ymin, ymax) imposée
+        if zone is not None and len(zone) == 4 and zone[0] < zone[1] and zone[2] < zone[3]:
+            self.rect = tuple(float(v) for v in zone)  # ex. : part d'une zone partagée
+        else:
+            h = float(p.get('size', 30.0))             # demi-côté de la zone, autour du départ
+            hx, hy = m.home[:2]
+            self.rect = (hx - h, hx + h, hy - h, hy + h)
         m.emap.set_zone(self.rect)
         self.min_gain, self.gain_r = 6.0, 5.0
         self.phase, self.goal, self.n = 'spin', None, 0
@@ -623,6 +635,10 @@ class MissionManager(WaypointMission):
         self.create_subscription(Detection3DArray, 'drone/objects', self.on_objects, 10)
         self.create_subscription(Detection3DArray, 'target/detections_3d', self.on_clicked, 10)
         self.create_subscription(Header, 'radio/sol', self.on_link, 10)
+        self.create_subscription(OccupancyGrid, 'carte/partagee', self.on_shared_obstacles,
+                                 latched)
+        self.create_subscription(OccupancyGrid, 'carte/vue_partagee', self.on_shared_seen,
+                                 latched)
         self.explored_pub = self.create_publisher(OccupancyGrid, 'mission/explored', latched)
         self.create_timer(0.05, self.control_loop)     # 20 consignes par seconde
         self.create_timer(1.0, self.publish_explored)
@@ -716,6 +732,39 @@ class MissionManager(WaypointMission):
         if msg.detections:
             c = msg.detections[0].bbox.center.position
             self.clicked = (c.x, c.y, self.now_s())
+
+    # ---------- Cartes partagées par la base ----------
+    @staticmethod
+    def grid_of(msg):
+        a = np.array(msg.data, dtype=np.int16).reshape(msg.info.height, msg.info.width)
+        o = msg.info.origin.position
+        return a, (o.x, o.y), msg.info.resolution
+
+    def on_shared_obstacles(self, msg):
+        if not self.avoider.ensure_ready():
+            return
+        codes, origin, res = self.grid_of(msg)
+        try:
+            if self.avoider.grid.set_external(origin, res, decode_heights(codes)):
+                n = int((codes >= 0).sum())
+                self.get_logger().info(f'Carte partagée reçue : {n} case(s) d\'obstacle '
+                                       'connues de la flotte', throttle_duration_sec=20.0)
+        except ValueError as e:
+            self.get_logger().warning(f'Carte partagée ignorée : {e}', throttle_duration_sec=30.0)
+
+    def on_shared_seen(self, msg):
+        self.ensure_fog()
+        if self.emap is None:
+            return
+        seen, origin, res = self.grid_of(msg)
+        try:
+            new = self.emap.merge_seen(seen >= 0, origin, res)
+        except ValueError as e:
+            self.get_logger().warning(f'Zones vues ignorées : {e}', throttle_duration_sec=30.0)
+            return
+        if new:
+            self.get_logger().info(f'Zones vues par la flotte : +{new * self.emap.res ** 2:.0f} m²',
+                                   throttle_duration_sec=20.0)
 
     # ---------- Liaison radio avec le sol ----------
     def on_link(self, msg):

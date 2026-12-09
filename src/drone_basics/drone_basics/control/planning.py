@@ -76,6 +76,9 @@ class ObstacleGrid:
         self.keep_out = None         # zones interdites ajoutées par une mission (cercles)
         self.base_blocked = self.blocked
         self.version = 0             # augmente à chaque changement de la carte
+        # Obstacles reçus de la base (vus par les autres drones) : sommet (m) par case,
+        # -inf = rien, +inf = hauteur inconnue. Gardés à part : jamais renvoyés ni enregistrés.
+        self.ext_top = None
 
     # ---------- Réglage du mode 2,5D ----------
     def configure_altitude(self, cruise, max_alt, clearance=1.5, climb_weight=3.0):
@@ -130,8 +133,41 @@ class ObstacleGrid:
             self.update_blocked()
             self.changed = True
 
-    def occupied(self):
+    def own_occupied(self):
+        """Obstacles vus par CE drone."""
         return self.hits >= self.min_hits
+
+    def occupied(self):
+        """Obstacles vus par ce drone ou reçus de la base."""
+        occ = self.hits >= self.min_hits
+        return occ if self.ext_top is None else occ | (self.ext_top > -np.inf)
+
+    def set_external(self, origin, res, tops):
+        """Remplace les obstacles reçus de la base. tops : grille [iy, ix] des sommets (m),
+        -inf = rien, +inf = hauteur inconnue ; origin : coin bas gauche dans NOTRE repère ;
+        res : taille des cases (multiple entier de la nôtre). Retourne True si ça change."""
+        tops = np.asarray(tops, dtype=np.float32)
+        k = int(round(res / self.res))
+        if k < 1 or abs(k * self.res - res) > 1e-6:
+            raise ValueError(f'cases de {res} m incompatibles avec {self.res} m')
+        if k > 1:
+            tops = np.repeat(np.repeat(tops, k, axis=0), k, axis=1)
+        ext = np.full((self.n, self.n), -np.inf, dtype=np.float32)
+        ox = int(round((origin[0] - self.origin[0]) / self.res))
+        oy = int(round((origin[1] - self.origin[1]) / self.res))
+        h, w = tops.shape
+        x0, y0, x1, y1 = max(ox, 0), max(oy, 0), min(ox + w, self.n), min(oy + h, self.n)
+        if x0 < x1 and y0 < y1:
+            ext[y0:y1, x0:x1] = tops[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
+        old = self.ext_top
+        if old is not None and np.array_equal(old, ext):
+            return False
+        self.ext_top = ext if np.any(ext > -np.inf) else None
+        if old is None and self.ext_top is None:
+            return False
+        self.update_blocked()
+        self.changed = True
+        return True
 
     def top_known(self):
         """Sommet connu : la caméra a vu nettement AU-DESSUS du point le plus haut."""
@@ -150,8 +186,11 @@ class ObstacleGrid:
             self._apply_keep_out()
             return
         # Mode 2,5D : altitude requise = sommet + marge (infinie si sommet inconnu)
-        need = np.where(occ, np.where(self.top_known(), self.top + self.clearance, np.inf),
+        own = self.own_occupied()
+        need = np.where(own, np.where(self.top_known(), self.top + self.clearance, np.inf),
                         -np.inf).astype(np.float32)
+        if self.ext_top is not None:                    # obstacles vus par les autres drones
+            need = np.maximum(need, self.ext_top + self.clearance)
         req = np.full_like(need, -np.inf)
         for dx, dy in offsets:                          # gonflée autour de l'obstacle
             req = np.maximum(req, shift(need, dx, dy, -np.inf))

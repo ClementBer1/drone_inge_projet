@@ -4,7 +4,8 @@
 Ce nœud recopie, à travers un modèle de radio (link_model.py : portée, pertes, débit,
 délai), une liste choisie de topics :
   descente (drone -> sol) : /uav_n/<topic>  ->  /sol/uav_n/<topic>   (télémesure, cartes)
-  montée   (sol -> drone) : /sol/uav_n/<topic>  ->  /uav_n/<topic>   (ordres de mission)
+  montée   (sol -> drone) : /sol/uav_n/<topic>  ->  /uav_n/<topic>   (ordres, cartes de
+                                                                       la flotte)
 La distance drone - antenne vient du GPS du drone (c'est la « physique » de la simulation).
 
 Sorties de la radio elle-même :
@@ -49,10 +50,17 @@ CHANNELS = [
      {'latched': True, 'compress': True}),
     (DOWN, 'mission/explored', 'nav_msgs/msg/OccupancyGrid', 3.0,
      {'latched': True, 'compress': True}),
+    (DOWN, 'drone/obstacles_hauteur', 'nav_msgs/msg/OccupancyGrid', 3.0,
+     {'latched': True, 'compress': True}),
     (DOWN, 'drone/objects', 'vision_msgs/msg/Detection3DArray', 2.0, {}),
     (UP, 'mission/request', 'std_msgs/msg/String', 0.0, {'essential': True}),
     (UP, 'mission/command', 'std_msgs/msg/String', 0.0, {'essential': True}),
     (UP, 'mission/pois', 'nav_msgs/msg/Path', 5.0, {'latched': True, 'repeat': True}),
+    # Cartes de la flotte renvoyées par la base, autour de chaque drone (fusion_carte.py)
+    (UP, 'carte/partagee', 'nav_msgs/msg/OccupancyGrid', 5.0,
+     {'latched': True, 'compress': True}),
+    (UP, 'carte/vue_partagee', 'nav_msgs/msg/OccupancyGrid', 5.0,
+     {'latched': True, 'compress': True}),
 ]
 BEACON_PERIOD = 0.5     # s : balise du sol vers chaque drone
 BEACON_SIZE = 24        # octets
@@ -102,7 +110,7 @@ class RadioLink(Node):
                    loss_exponent=P('loss_exponent', 4.0), latency=P('latency', 0.08),
                    jitter=P('jitter', 0.04), max_backlog=P('max_backlog', 2.0))
         down_rate = 1000.0 * P('down_kbytes_s', 64.0)
-        up_rate = 1000.0 * P('up_kbytes_s', 8.0)
+        up_rate = 1000.0 * P('up_kbytes_s', 16.0)
 
         self.links, self.channels, self.gps = {}, [], {}
         self.queue, self.order = [], itertools.count()

@@ -31,6 +31,7 @@ from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py import point_cloud2
 from tf2_ros import Buffer, TransformException, TransformListener
 
+from drone_basics.comm.codes import encode_heights
 from drone_basics.common.drone_files import per_drone_file
 from drone_basics.control.planning import ObstacleGrid, transform_points
 
@@ -75,6 +76,9 @@ class Avoider:
         node.create_subscription(PointCloud2, 'drone/depth/points_filtered', self.on_cloud, 5)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.grid_pub = node.create_publisher(OccupancyGrid, 'drone/obstacles', latched)
+        # Pour la base : SES obstacles avec leur hauteur (jamais ceux reçus des autres)
+        self.heights_pub = node.create_publisher(OccupancyGrid, 'drone/obstacles_hauteur',
+                                                 latched)
         node.create_timer(1.0, self.publish_grid)
 
     def now(self):
@@ -275,3 +279,5 @@ class Avoider:
                         np.where(occ, 80, np.where(g.blocked, 50, 0))).astype(np.int8)
         msg.data = data.ravel().tolist()
         self.grid_pub.publish(msg)
+        msg.data = encode_heights(g.top, g.own_occupied()).ravel().tolist()
+        self.heights_pub.publish(msg)

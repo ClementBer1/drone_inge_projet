@@ -42,8 +42,20 @@ def test_resolution():
     assert (g.data[10:14, 10:14] == 0).all() and g.data[9, 10] == -1
 
 
+def test_morceau():
+    g = FusedGrid(size_m=20, resolution=0.5)
+    g.data[20, 24] = 7                                    # case du point (2.25, 0.25)
+    part, origin = g.crop((2.0, 0.0), 4.0)
+    assert part.shape == (8, 8) and origin == (0.0, -2.0)
+    assert part[4, 4] == 7
+    part, origin = g.crop((9.5, 9.5), 4.0)                # au bord : coupé
+    assert part.shape == (5, 5) and origin == (7.5, 7.5)
+    assert g.crop((50.0, 0.0), 4.0) is None
+
+
 if __name__ == '__main__':
     test_origine()
     test_fusion()
     test_resolution()
+    test_morceau()
     print('Fusion des cartes : tous les tests passent')

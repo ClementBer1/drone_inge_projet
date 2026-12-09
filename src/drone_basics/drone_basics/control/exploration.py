@@ -60,6 +60,28 @@ class ExplorationMap:
                     ix, iy = ix[:hit[0] + 1], iy[:hit[0] + 1]
             self.seen[iy, ix] = True
 
+    def merge_seen(self, seen, origin, res):
+        """Ajoute des cases vues par d'autres drones (reçues de la base).
+        seen : grille booléenne [iy, ix] ; origin : coin bas gauche dans NOTRE repère ;
+        res : taille des cases (multiple entier de la nôtre). Retourne le nombre de cases
+        nouvellement vues."""
+        seen = np.asarray(seen, dtype=bool)
+        k = int(round(res / self.res))
+        if k < 1 or abs(k * self.res - res) > 1e-6:
+            raise ValueError(f'cases de {res} m incompatibles avec {self.res} m')
+        if k > 1:
+            seen = np.repeat(np.repeat(seen, k, axis=0), k, axis=1)
+        ox = int(round((origin[0] - self.origin[0]) / self.res))
+        oy = int(round((origin[1] - self.origin[1]) / self.res))
+        h, w = seen.shape
+        x0, y0, x1, y1 = max(ox, 0), max(oy, 0), min(ox + w, self.n), min(oy + h, self.n)
+        if x0 >= x1 or y0 >= y1:
+            return 0
+        part = seen[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
+        new = int((part & ~self.seen[y0:y1, x0:x1]).sum())
+        self.seen[y0:y1, x0:x1] |= part
+        return new
+
     def coverage(self):
         """Part de la zone déjà vue (0 à 1)."""
         return float((self.seen & self.zone).sum()) / max(1, int(self.zone.sum()))
