@@ -10,11 +10,15 @@ Publie, dans le repère commun « monde » (origine = départ du premier drone) 
   carte/exploree   (nav_msgs/OccupancyGrid)  0 = vu par au moins un drone, -1 = jamais vu
   flotte/origines  (std_msgs/String, JSON)   {"ref": [lat, lon],
                                               "drones": {"uav_1": [x, y] ou null, ...},
-                                              "antenne": [x, y] ou null}
+                                              "antenne": [x, y] ou null,
+                                              "source": {"uav_1": "gps" ou "depart"}}
 Renvoie à chaque drone, toutes les 5 s, ce qui lui est utile : la carte de TOUTE la flotte
 dans un carré de share_size_m autour de lui, dans SON repère (passe par la radio) :
   uav_n/carte/partagee      obstacles et leur hauteur (pour les éviter)
   uav_n/carte/vue_partagee  zones déjà vues (pour ne pas les refouiller)
+Si le GPS d'un drone n'est pas exploitable, son repère est placé à sa position de départ
+déclarée (comme un opérateur qui sait où il a posé ses drones) : par défaut, alignés vers
+le nord tous les depart_espacement_m (4 m, comme scripts/lancer_essaim_px4.sh).
 Une carte qui n'arrive plus (drone hors de portée) reste dans la fusion telle qu'elle
 a été reçue la dernière fois.
 """
@@ -49,6 +53,18 @@ class MapFusion(Node):
         self.explored = FusedGrid(size, float(P('explored_resolution', 1.0)))
         self.heights = FusedGrid(size, float(P('obstacle_resolution', 0.5)))
         self.share_size = float(P('share_size_m', 100.0))
+        spacing = float(P('depart_espacement_m', 4.0))
+        # Départs déclarés « x,y;x,y;... » (m, dans le repère du drone 1) ; vide = alignés
+        starts = [c for c in str(P('departs', '')).split(';') if c.strip()]
+        self.starts = {}
+        for i, d in enumerate(self.drones):
+            try:
+                x, y = (float(v) for v in starts[i].split(','))
+            except (IndexError, ValueError):
+                x, y = 0.0, spacing * i
+            self.starts[d] = (x, y)
+        self.diag = {d: {'gps': 0, 'sans_fix': 0, 'odom': 0, 'vitesse': None}
+                     for d in self.drones}
 
         self.estimators = {d: OriginEstimator() for d in self.drones}
         self.local = {}                   # drone -> (x, y, vitesse) : dernière odométrie reçue
@@ -75,18 +91,37 @@ class MapFusion(Node):
                                self.create_publisher(OccupancyGrid, f'{d}/carte/vue_partagee',
                                                      latched))
                            for d in self.drones}
-        self.create_timer(2.0, self.fuse)
-        self.create_timer(5.0, self.share)
-        self.create_timer(1.0, self.publish_origins)
+        for period, job in ((2.0, self.fuse), (5.0, self.share),
+                            (1.0, self.publish_origins), (15.0, self.report)):
+            self.create_timer(period, self.guarded(job))
         self.get_logger().info(f'Fusion des cartes prête : {", ".join(self.drones)}')
+
+    def guarded(self, job):
+        """Une erreur dans un traitement est signalée, sans arrêter toute la station."""
+        def run():
+            try:
+                job()
+            except Exception as e:      # noqa: BLE001
+                self.get_logger().error(f'{job.__name__} : {type(e).__name__} : {e}',
+                                        throttle_duration_sec=10.0)
+        return run
 
     # ---------- Où est le repère de chaque drone ? ----------
     def on_odom(self, d, msg):
         p, v = msg.pose.pose.position, msg.twist.twist.linear
-        self.local[d] = (p.x, p.y, math.sqrt(v.x ** 2 + v.y ** 2 + v.z ** 2))
+        speed = math.sqrt(v.x ** 2 + v.y ** 2 + v.z ** 2)
+        self.local[d] = (p.x, p.y, speed)
+        self.diag[d]['odom'] += 1
+        self.diag[d]['vitesse'] = speed
 
     def on_gps(self, d, msg):
-        if msg.status.status < 0 or d not in self.local:
+        self.diag[d]['gps'] += 1
+        if not (math.isfinite(msg.latitude) and math.isfinite(msg.longitude)) or \
+                (msg.latitude == 0.0 and msg.longitude == 0.0):
+            return
+        if msg.status.status < 0:
+            self.diag[d]['sans_fix'] += 1      # position quand même utilisable en simulation
+        if d not in self.local:
             return
         x, y, speed = self.local[d]
         self.estimators[d].add(msg.latitude, msg.longitude, (x, y), speed)
@@ -98,19 +133,45 @@ class MapFusion(Node):
         return self.estimators[self.drones[0]].origin()
 
     def offsets(self):
-        """Décalage (m) du repère de chaque drone dans le repère monde (None si inconnu)."""
+        """Décalage (m) du repère de chaque drone dans le repère monde (jamais None :
+        repli sur le départ déclaré tant que le GPS ne donne rien)."""
+        return {d: off for d, (off, _) in self.offsets_with_source().items()}
+
+    def offsets_with_source(self):
         ref = self.reference()
         out = {}
         for d in self.drones:
             o = self.estimators[d].origin()
-            out[d] = offset_in_world(o, ref) if (ref and o) else None
+            if ref and o:
+                out[d] = (offset_in_world(o, ref), 'gps')
+            else:
+                out[d] = (self.starts[d], 'depart')
         return out
+
+    def report(self):
+        """Explique dans le terminal pourquoi un drone n'a pas de repère GPS."""
+        for d in self.drones:
+            if self.estimators[d].ready:
+                continue
+            g = self.diag[d]
+            if g['gps'] == 0:
+                why = 'aucun message drone/gps reçu par la radio (gps_reader tourne-t-il ?)'
+            elif g['odom'] == 0:
+                why = 'aucune odométrie reçue'
+            elif g['vitesse'] is not None and g['vitesse'] > 0.5:
+                why = f'le drone bouge ({g["vitesse"]:.1f} m/s), mesure attendue à l\'arrêt'
+            else:
+                why = f'{g["gps"]} GPS reçus, {g["sans_fix"]} sans fix'
+            self.get_logger().warning(f'{d} : repère GPS pas encore calculé ({why}) ; '
+                                   f'position de départ déclarée utilisée {self.starts[d]}')
 
     def publish_origins(self):
         ref = self.reference()
         ant = gps_to_xy(*self.antenna, *ref) if (ref and self.antenna) else None
+        offs = self.offsets_with_source()
         data = {'ref': list(ref) if ref else None,
-                'drones': {d: (list(o) if o else None) for d, o in self.offsets().items()},
+                'drones': {d: list(o) for d, (o, _) in offs.items()},
+                'source': {d: src for d, (_, src) in offs.items()},
                 'antenne': list(ant) if ant else None}
         self.pub_origins.publish(String(data=json.dumps(data)))
 

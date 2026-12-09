@@ -78,7 +78,7 @@ class FleetData(Node):
         self.version = 0                         # augmente à chaque nouvelle carte
         self.origins = {'drones': {}, 'antenne': None}
         self.d = {d: {'pos': None, 't': None, 'battery': None, 'status': '—', 'path': [],
-                      'radio': {}, 'zone': []} for d in self.drones}
+                      'radio': {}, 'zone': [], 'name': d} for d in self.drones}
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(OccupancyGrid, 'carte/obstacles', self.on_obstacles, latched)
         self.create_subscription(OccupancyGrid, 'carte/exploree', self.on_explored, latched)
@@ -197,18 +197,24 @@ class FleetStation(QtWidgets.QMainWindow):
         self.legend_btn = QtWidgets.QPushButton('Masquer la légende')
         self.legend_btn.clicked.connect(self.toggle_legend)
         bar.addWidget(self.legend_btn)
+        help_btn = QtWidgets.QPushButton('?')
+        help_btn.setFixedWidth(30)
+        help_btn.setToolTip('Comment se servir de la carte')
+        help_btn.clicked.connect(lambda: QtWidgets.QMessageBox.information(
+            self, 'Carte', 'Molette : zoom (autour de la souris)\n'
+            'Clic gauche maintenu + glisser : déplacer la carte\n'
+            'Clic : « Aller à un point »\n'
+            'Ctrl + clic : ajouter un point d\'intérêt\n'
+            'Clic droit : retirer le point d\'intérêt le plus proche'))
+        bar.addWidget(help_btn)
         bar.addStretch()
+        lay.setContentsMargins(4, 4, 4, 4)
         lay.addLayout(bar)
-        help_ = QtWidgets.QLabel('Molette : zoom  |  glisser : déplacer la carte  |  clic : '
-                                 '« Aller à un point »  |  Ctrl + clic : point d\'intérêt  |  '
-                                 'clic droit : retirer un point')
-        help_.setStyleSheet('color: #555;')
-        lay.addWidget(help_)
         self.fig = Figure()
         self.fig.subplots_adjust(left=0.07, right=0.98, top=0.98, bottom=0.07)
         self.canvas = FigureCanvasQTAgg(self.fig)
         self.canvas.setFocusPolicy(QtCore.Qt.ClickFocus)
-        lay.addWidget(self.canvas)
+        lay.addWidget(self.canvas, 1)       # la carte prend toute la hauteur libre
         ax = self.ax = self.fig.add_subplot(111)
         ax.set_aspect('equal', adjustable='box')
         ax.set_facecolor('#202020')
@@ -658,7 +664,8 @@ class FleetStation(QtWidgets.QMainWindow):
                 level = np.select([grid >= 100, grid >= 80, grid >= 50], [3, 2, 1], 0)
                 self.obst.set_data(level.astype(np.uint8))
                 self.obst.set_extent(extent)
-        ant = data.origins.get('antenne')
+        # Antenne : au départ du drone 1 (origine du monde) tant que le GPS ne dit rien
+        ant = data.origins.get('antenne') or ((0.0, 0.0) if data.origins.get('drones') else None)
         if ant:
             self.antenna.set_data([ant[0]], [ant[1]])
             radios = [s['radio'] for s in data.d.values() if s['radio']]
@@ -701,7 +708,9 @@ class FleetStation(QtWidgets.QMainWindow):
         if not fresh:
             status = 'HORS LIAISON — ' + status
         elif pos is None:
-            status = '(repère en cours de calcul) ' + status
+            status = '(pas encore de position) ' + status
+        elif self.data.origins.get('source', {}).get(s['name']) == 'depart':
+            status = '[sans GPS] ' + status
         r = s['radio']
         cells = [status,
                  '—' if s['battery'] is None else f'{100 * s["battery"]:.0f} %',

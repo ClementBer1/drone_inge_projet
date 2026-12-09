@@ -19,6 +19,7 @@ Réglages : config/radio.yaml.
 
 import heapq
 import itertools
+import math
 import json
 import zlib
 
@@ -27,6 +28,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.serialization import serialize_message
 from rosidl_runtime_py.utilities import get_message
+from nav_msgs.msg import Odometry
 from sensor_msgs.msg import NavSatFix
 from std_msgs.msg import Header, String
 
@@ -113,6 +115,12 @@ class RadioLink(Node):
         up_rate = 1000.0 * P('up_kbytes_s', 16.0)
 
         self.links, self.channels, self.gps = {}, [], {}
+        # Repli sans GPS : position = départ déclaré (alignés tous les depart_espacement_m,
+        # comme scripts/lancer_essaim_px4.sh) + odométrie ; antenne au départ du drone 1
+        spacing = float(P('depart_espacement_m', 4.0))
+        self.starts = {d: (0.0, spacing * i) for i, d in enumerate(self.drones)}
+        self.odom = {}
+        self.warned_no_gps = False
         self.queue, self.order = [], itertools.count()
         self.beacon_pubs = {}
         self.state_pubs = {}
@@ -124,6 +132,8 @@ class RadioLink(Node):
                 self.channels.append(Channel(self, d, direction, topic, type_name, period, opts))
             self.create_subscription(NavSatFix, f'/{d}/drone/gps',
                                      lambda msg, d=d: self.on_gps(d, msg), 10)
+            self.create_subscription(Odometry, f'/{d}/drone/odom',
+                                     lambda msg, d=d: self.on_odom(d, msg), 10)
             self.beacon_pubs[d] = self.create_publisher(Header, f'/{d}/radio/sol', 10)
             self.state_pubs[d] = self.create_publisher(String, f'/sol/{d}/radio/etat', 10)
         self.antenna_pub = self.create_publisher(NavSatFix, '/sol/radio/antenne', latched)
@@ -140,7 +150,10 @@ class RadioLink(Node):
 
     # ---------- Distance drone - antenne ----------
     def on_gps(self, drone, msg):
-        if msg.status.status < 0:
+        # En simulation le « fix » peut rester faux alors que la position est bonne :
+        # on ne rejette que les positions absentes
+        if not (math.isfinite(msg.latitude) and math.isfinite(msg.longitude)) or \
+                (msg.latitude == 0.0 and msg.longitude == 0.0):
             return
         self.gps[drone] = (msg.latitude, msg.longitude)
         if self.antenna is None and drone == self.drones[0]:
@@ -153,10 +166,22 @@ class RadioLink(Node):
             fix.latitude, fix.longitude = self.antenna
             self.antenna_pub.publish(fix)
 
+    def on_odom(self, drone, msg):
+        p = msg.pose.pose.position
+        self.odom[drone] = (p.x, p.y)
+
     def distance(self, drone):
-        if self.antenna is None or drone not in self.gps:
-            return None
-        return distance_m(*self.antenna, *self.gps[drone])
+        if self.antenna is not None and drone in self.gps:
+            return distance_m(*self.antenna, *self.gps[drone])
+        if drone in self.odom:
+            if not self.warned_no_gps:
+                self.warned_no_gps = True
+                self.get_logger().warning('GPS des drones pas reçu : distance à l\'antenne '
+                                          'estimée par le départ déclaré + l\'odométrie')
+            sx, sy = self.starts[drone]
+            x, y = self.odom[drone]
+            return math.hypot(sx + x, sy + y)
+        return None
 
     # ---------- Envoi et réception ----------
     def transmit(self, channel, msg):
