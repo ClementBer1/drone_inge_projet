@@ -1,0 +1,15 @@
+# Liaison radio simulée entre les drones et la station au sol (comm/radio_link.py).
+# Valeurs inspirées d'une radio de télémesure longue portée ; à ajuster pour l'expérience.
+radio:
+  ros__parameters:
+    range_m: 300.0          # m : au-delà, plus rien ne passe
+    base_loss: 0.01         # pertes près de l'antenne (1 %)
+    loss_exponent: 4.0      # pertes = base + (distance / portée)^4 : ~6 % à mi-portée
+    latency: 0.08           # s : délai de transmission
+    jitter: 0.04            # s : variation aléatoire du délai (0 à 40 ms en plus)
+    down_kbytes_s: 64.0     # ko/s par drone, drone -> sol (télémesure + cartes)
+    up_kbytes_s: 8.0        # ko/s par drone, sol -> drone (ordres)
+    max_backlog: 2.0        # s de file d'attente au-delà desquelles le non-essentiel est abandonné
+    # Position de l'antenne de la station. 0 = au point de départ du premier drone.
+    antenna_lat: 0.0
+    antenna_lon: 0.0

@@ -14,6 +14,11 @@ Missions (topic mission/request, texte JSON {"mission": nom, ...réglages}) :
   land       Atterrissage d'urgence  : se pose immédiatement, là où il est
 Ordres courts (mission/command) : 'stop' (stationnaire), 'home', 'land'.
 
+Liaison radio (essaim, paramètre link_timeout > 0) : la radio publie radio/sol à chaque
+message reçu du sol. Sans nouvelles du sol pendant link_timeout secondes en vol, le drone
+abandonne sa mission et revient vers la base ; dès que la liaison revient, il s'arrête en
+stationnaire et attend les ordres.
+
 Points d'intérêt = points cliqués sur la carte (mission/pois) + personnes trouvées.
 Sécurité permanente : jamais à moins de `min_person_distance` d'une personne.
 Brouillard de guerre : ce que la caméra a vu est mémorisé (mission/explored) et
@@ -29,7 +34,7 @@ from geometry_msgs.msg import PointStamped, PolygonStamped
 from nav_msgs.msg import OccupancyGrid, Path
 from px4_msgs.msg import TrajectorySetpoint
 from rclpy.qos import DurabilityPolicy, QoSProfile
-from std_msgs.msg import String
+from std_msgs.msg import Header, String
 from vision_msgs.msg import Detection3DArray
 
 from drone_basics.common.drone_files import per_drone_file
@@ -44,7 +49,7 @@ FOG_FILE = os.path.expanduser('~/drone_inge_projet/maps/brouillard.npz')
 TITLES = {'goto': 'Aller à un point', 'patrol': 'Patrouille point(s) d\'intérêt',
           'perimeter': 'Patrouille périmètre auto', 'search': 'Fouille autonome',
           'find': 'Trouve et suis', 'inspect': 'Inspecte', 'home': 'Retour à la base',
-          'hold': 'Stationnaire'}
+          'hold': 'Stationnaire', 'seek_link': 'Liaison perdue : retour vers la base'}
 RADIUS_BY_CLASS = {'person': 4.0, 'car': 6.0, 'truck': 8.0, 'vehicle': 6.0}
 
 
@@ -141,6 +146,15 @@ class Home(Goto):
             m.get_logger().info('>>> Au-dessus de la base : atterrissage' if r == ARRIVE
                                 else 'Retour impossible : atterrissage sur place')
             m.land()
+
+
+class SeekLink(Goto):
+    """Liaison radio perdue : on revient vers la base (sans atterrir) pour la retrouver."""
+    key = 'seek_link'
+
+    def __init__(self, m, p):
+        p = dict(p, x=m.home[0], y=m.home[1], altitude=m.cruise_alt)
+        super().__init__(m, p)
 
 
 class Orbit:
@@ -553,7 +567,7 @@ class Inspect(Behavior):
 
 
 BEHAVIORS = {b.key: b for b in (Hold, Goto, Home, Patrol, Perimeter, Search, FindFollow,
-                                Inspect)}
+                                Inspect, SeekLink)}
 
 
 # =====================================================================================
@@ -594,6 +608,10 @@ class MissionManager(WaypointMission):
         self.user_pois = []           # points d'intérêt cliqués
         self.keep_sig = None
         self.tick = 0
+        # Liaison radio avec le sol (0 = pas de surveillance : drone seul, sans radio simulée)
+        self.link_timeout = float(P('link_timeout', 0.0))
+        self.last_link = None         # instant du dernier message reçu du sol
+        self.link_lost = False
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(String, 'mission/request', self.on_request, 10)
@@ -604,6 +622,7 @@ class MissionManager(WaypointMission):
         self.create_subscription(Detection3DArray, 'drone/detections_3d', self.on_dets, 10)
         self.create_subscription(Detection3DArray, 'drone/objects', self.on_objects, 10)
         self.create_subscription(Detection3DArray, 'target/detections_3d', self.on_clicked, 10)
+        self.create_subscription(Header, 'radio/sol', self.on_link, 10)
         self.explored_pub = self.create_publisher(OccupancyGrid, 'mission/explored', latched)
         self.create_timer(0.05, self.control_loop)     # 20 consignes par seconde
         self.create_timer(1.0, self.publish_explored)
@@ -698,6 +717,28 @@ class MissionManager(WaypointMission):
             c = msg.detections[0].bbox.center.position
             self.clicked = (c.x, c.y, self.now_s())
 
+    # ---------- Liaison radio avec le sol ----------
+    def on_link(self, msg):
+        self.last_link = self.now_s()
+        if self.link_lost:
+            self.link_lost = False
+            self.get_logger().info('>>> Liaison radio retrouvée : stationnaire, en attente des ordres')
+            if isinstance(self.behavior, SeekLink):
+                self.start_behavior({'mission': 'hold'})
+
+    def check_link(self):
+        """En vol, sans nouvelles du sol depuis link_timeout s : retour vers la base."""
+        if self.link_timeout <= 0 or self.state != State.MISSION or self.climbing:
+            return
+        now = self.now_s()
+        if self.last_link is None:
+            self.last_link = now                     # on compte à partir du décollage
+        if not self.link_lost and now - self.last_link > self.link_timeout:
+            self.link_lost = True
+            self.get_logger().warning(f'>>> Liaison radio perdue depuis {self.link_timeout:.0f} s'
+                                      ' : retour vers la base pour la retrouver')
+            self.start_behavior({'mission': 'seek_link'})
+
     def on_pois(self, msg):
         self.user_pois = [(p.pose.position.x, p.pose.position.y) for p in msg.poses]
         self.get_logger().info(f'{len(self.user_pois)} point(s) d\'intérêt cliqué(s)')
@@ -785,6 +826,7 @@ class MissionManager(WaypointMission):
             return
         if self.state == State.PREPARE and self.counter == 0:
             self.takeoff_xy = self.position[:2]
+        self.check_link()
         super().loop()
 
     def set_state(self, state):

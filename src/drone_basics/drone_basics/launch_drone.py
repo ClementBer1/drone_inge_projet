@@ -47,6 +47,17 @@ NODES = BASE_NODES + ANALYSIS_NODES
 CAMERA_X, CAMERA_Y, CAMERA_Z = 0.13233, 0.0, 0.26078
 
 
+def yaml_params(path, node_name):
+    """Réglages d'un nœud lus dans un fichier YAML de ROS, sous forme de dictionnaire.
+
+    Un fichier « mission_manager: ros__parameters: ... » ne vise que le nœud
+    /mission_manager : dans un espace de noms (/uav_1/mission_manager), ROS l'ignorerait.
+    En passant le dictionnaire, les réglages s'appliquent quel que soit l'espace de noms.
+    """
+    with open(path) as f:
+        return (yaml.safe_load(f) or {}).get(node_name, {}).get('ros__parameters', {})
+
+
 def namespace(instance):
     """Espace de noms ROS de l'instance PX4 n, comme PX4 le choisit (uav_n) : '' pour 0."""
     return f'uav_{instance}' if instance > 0 else ''
@@ -92,8 +103,13 @@ def in_namespace(ns, actions):
 
 def drone_actions(instance, config_dir, world='baylands', sim_time=True, cameras=True,
                   octomap=True, detection=True, gui=False, sigma_accel=0.5,
-                  detection_rate=5.0, depth_scoped=False, analysis=True):
-    """Toutes les actions de lancement d'UN drone (sans l'agent ni l'horloge, communs)."""
+                  detection_rate=5.0, depth_scoped=False, analysis=True, mission=False,
+                  altitude=None, link_timeout=0.0):
+    """Toutes les actions de lancement d'UN drone (sans l'agent ni l'horloge, communs).
+
+    mission=True : le gestionnaire de missions tourne À BORD du drone (essaim avec station
+    au sol) ; il reçoit ses ordres par la radio et surveille la liaison (link_timeout s).
+    """
     sim = {'use_sim_time': sim_time}
     actions = []
 
@@ -115,7 +131,8 @@ def drone_actions(instance, config_dir, world='baylands', sim_time=True, cameras
         # Cartographie 3D : outil existant, réglé par config/octomap.yaml
         actions.append(Node(
             package='octomap_server', executable='octomap_server_node', name='octomap_server',
-            parameters=[os.path.join(config_dir, 'octomap.yaml'), sim],
+            parameters=[yaml_params(os.path.join(config_dir, 'octomap.yaml'),
+                                    'octomap_server'), sim],
             remappings=[('cloud_in', 'drone/depth/points_filtered')],
             output='screen'))
 
@@ -142,17 +159,27 @@ def drone_actions(instance, config_dir, world='baylands', sim_time=True, cameras
         actions.append(Node(package='drone_basics', executable=name, name=name,
                             parameters=[params, sim], output='screen'))
 
+    if mission:
+        actions.append(mission_manager(instance, os.path.join(config_dir, 'mission_manager.yaml'),
+                                       sim, altitude, link_timeout))
+
     return in_namespace(namespace(instance), actions)
+
+
+def mission_manager(instance, mission_config, sim, altitude=None, link_timeout=0.0):
+    """Le gestionnaire de missions d'un drone (target_system = identifiant MAVLink n + 1)."""
+    params = [yaml_params(mission_config, 'mission_manager'), sim,
+              {'target_system': instance + 1, 'link_timeout': float(link_timeout)}]
+    if altitude is not None:
+        params.append({'altitude': float(altitude)})
+    return Node(package='drone_basics', executable='mission_manager', name='mission_manager',
+                parameters=params, output='screen')
 
 
 def pilot_actions(instance, mission_config, sim_time=True, station=True, altitude=None):
     """Le gestionnaire de missions (et le poste de pilotage) d'UN drone."""
     sim = {'use_sim_time': sim_time}
-    params = [mission_config, sim, {'target_system': instance + 1}]
-    if altitude is not None:
-        params.append({'altitude': float(altitude)})
-    actions = [Node(package='drone_basics', executable='mission_manager',
-                    name='mission_manager', parameters=params, output='screen')]
+    actions = [mission_manager(instance, mission_config, sim, altitude)]
     if station:
         station_params = [sim] + ([{'altitude': float(altitude)}] if altitude is not None else [])
         actions.append(Node(package='drone_basics', executable='ground_station',

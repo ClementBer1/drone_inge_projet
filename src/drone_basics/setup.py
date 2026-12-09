@@ -50,6 +50,10 @@ setup(
             'yolo_detector = drone_basics.processors.detector.yolo_detector:main',
             'object_locator = drone_basics.processors.object_locator.object_locator_node:main',
             'target_tracker = drone_basics.processors.target.target_tracker:main',
+            # Essaim : radio simulée et station au sol
+            'radio_link = drone_basics.comm.radio_link:main',
+            'fusion_carte = drone_basics.comm.fusion_carte:main',
+            'poste_flotte = drone_basics.ui.poste_flotte:main',
         ],
     },
 )
