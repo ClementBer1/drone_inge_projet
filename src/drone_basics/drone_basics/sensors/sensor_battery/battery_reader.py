@@ -18,11 +18,11 @@ class BatteryReader(Node):
     def __init__(self):
         super().__init__('battery_reader')
         # Le message BatteryStatus est en version 1 : PX4 ajoute _v1 au nom du topic
-        self.declare_parameter('px4_topic', '/fmu/out/battery_status_v1')
+        self.declare_parameter('px4_topic', 'fmu/out/battery_status_v1')
 
         self.create_subscription(
             BatteryStatus, self.get_parameter('px4_topic').value, self.callback, PX4_QOS)
-        self.pub = self.create_publisher(BatteryState, '/drone/battery', 10)
+        self.pub = self.create_publisher(BatteryState, 'drone/battery', 10)
         self.get_logger().info('battery_reader : publication sur /drone/battery')
 
     def callback(self, msg):

@@ -81,9 +81,9 @@ class YoloDetector(Node):
         # File d'attente de 1 image : si YOLO est lent, on traite toujours la plus récente
         qos = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT,
                          history=HistoryPolicy.KEEP_LAST, depth=1)
-        self.sub = self.create_subscription(Image, '/drone/camera/image_raw', self.on_image, qos)
-        self.pub = self.create_publisher(Detection2DArray, '/drone/detections', 10)
-        self.pub_image = self.create_publisher(Image, '/drone/detections/image', 10)
+        self.sub = self.create_subscription(Image, 'drone/camera/image_raw', self.on_image, qos)
+        self.pub = self.create_publisher(Detection2DArray, 'drone/detections', 10)
+        self.pub_image = self.create_publisher(Image, 'drone/detections/image', 10)
 
         self.frames = 0
         self.seen = Counter()

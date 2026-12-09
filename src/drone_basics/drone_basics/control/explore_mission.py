@@ -70,7 +70,7 @@ class ExploreMission(WaypointMission):
         self.last_check = 0.0
         self.end_reason = ''
 
-        self.create_subscription(BatteryState, '/drone/battery', self.on_battery, 10)
+        self.create_subscription(BatteryState, 'drone/battery', self.on_battery, 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.explored_pub = self.create_publisher(OccupancyGrid, 'mission/explored', latched)
         self.create_timer(1.0, self.publish_explored)

@@ -11,46 +11,42 @@ Options :
     with_map:=false       sans la cartographie 3D OctoMap
     use_sim_time:=false   sur un vrai drone (horloge du PC au lieu de celle de Gazebo)
     sigma_accel:=1.0      réglage du filtre de Kalman
+    depth_scoped:=true    si le modèle PX4 a été corrigé par scripts/preparer_essaim_px4.sh
 
-Pour ajouter un nœud : une ligne dans la liste NODES ci-dessous.
+Pour ajouter un nœud : une ligne dans la liste NODES de drone_basics/launch_drone.py.
+Pour plusieurs drones : swarm.launch.py.
 """
 
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+from drone_basics.launch_drone import drone_actions
 
-# ---------- Les nœuds du projet : (nom de l'exécutable, paramètres) ----------
-NODES = [
-    # Capteurs
-    ('imu_reader', {}),
-    ('gps_reader', {}),
-    ('battery_reader', {}),
-    ('odometry_reader', {}),
-    # Traitement
-    ('kalman_node', {'sigma_accel': LaunchConfiguration('sigma_accel')}),
-    ('cloud_filter', {'step': 4, 'min_range': 0.3}),
-    ('object_locator', {'classes': 'person,car,truck', 'max_yaw_rate': 1.2}),
-    ('face_detector', {'image_topic': '/drone/camera/image_raw', 'publish_image': False}),
-    ('person_identifier', {}),
-    ('target_tracker', {}),
-]
 
-# ---------- Position de la caméra OAK-D Lite sur le drone x500_depth ----------
-# Repère du drone (base_link) : x vers l'avant, y vers la gauche, z vers le haut.
-# Valeurs tirées du modèle PX4 : support de caméra (0.12, 0.03, 0.242)
-# + capteurs dans la caméra (0.01233, -0.03, 0.01878).
-CAMERA_X, CAMERA_Y, CAMERA_Z = 0.13233, 0.0, 0.26078
+def true(context, name):
+    return LaunchConfiguration(name).perform(context).lower() in ('true', '1', 'yes')
+
+
+def the_drone(context):
+    """Un seul drone : instance PX4 0, sans espace de noms (topics /fmu/..., /drone/...)."""
+    return drone_actions(
+        0, os.path.join(get_package_share_directory('drone_basics'), 'config'),
+        world=LaunchConfiguration('world').perform(context),
+        sim_time=true(context, 'use_sim_time'), cameras=true(context, 'with_cameras'),
+        octomap=true(context, 'with_map'), detection=true(context, 'with_detection'),
+        gui=true(context, 'with_gui'),
+        sigma_accel=float(LaunchConfiguration('sigma_accel').perform(context)),
+        depth_scoped=true(context, 'depth_scoped'))
 
 
 def generate_launch_description():
     sim_time = LaunchConfiguration('use_sim_time')
-    config_dir = os.path.join(get_package_share_directory('drone_basics'), 'config')
 
     # Arguments qu'on peut changer au lancement, avec leur valeur par défaut
     arguments = [
@@ -68,6 +64,11 @@ def generate_launch_description():
                               description="Utiliser l'horloge de Gazebo (simulation)"),
         DeclareLaunchArgument('sigma_accel', default_value='0.5',
                               description='Bruit accéléromètre du filtre de Kalman (m/s²)'),
+        DeclareLaunchArgument('world', default_value='baylands',
+                              description='Nom du monde Gazebo (PX4_GZ_WORLD)'),
+        DeclareLaunchArgument('depth_scoped', default_value='false',
+                              description='Profondeur sur un topic propre au drone '
+                                          '(modèle corrigé par preparer_essaim_px4.sh)'),
     ]
 
     # L'agent n'est pas un nœud ROS : on le lance comme un simple programme
@@ -87,76 +88,4 @@ def generate_launch_description():
         condition=IfCondition(sim_time),
     )
 
-    # Le pont Gazebo -> ROS 2 des caméras, configuré par config/gazebo_sensors.yaml
-    camera_bridge = Node(
-        package='ros_gz_bridge',
-        executable='parameter_bridge',
-        name='camera_bridge',
-        parameters=[{'config_file': os.path.join(config_dir, 'gazebo_sensors.yaml'),
-                     'use_sim_time': sim_time}],
-        output='screen',
-        condition=IfCondition(LaunchConfiguration('with_cameras')),
-    )
-
-    # Position fixe de la caméra sur le drone : base_link -> camera_link
-    camera_tf = Node(
-        package='tf2_ros',
-        executable='static_transform_publisher',
-        name='camera_tf',
-        arguments=['--x', str(CAMERA_X), '--y', str(CAMERA_Y), '--z', str(CAMERA_Z),
-                   '--frame-id', 'base_link', '--child-frame-id', 'camera_link'],
-        parameters=[{'use_sim_time': sim_time}],
-    )
-
-    # Cartographie 3D : outil existant, réglé par config/octomap.yaml
-    octomap = Node(
-        package='octomap_server',
-        executable='octomap_server_node',
-        name='octomap_server',
-        parameters=[os.path.join(config_dir, 'octomap.yaml'), {'use_sim_time': sim_time}],
-        remappings=[('cloud_in', '/drone/depth/points_filtered')],
-        output='screen',
-        condition=IfCondition(LaunchConfiguration('with_map')),
-    )
-
-    # Détection de personnes et d'objets (YOLO) : gourmand en calcul, désactivable
-    detector = Node(
-        package='drone_basics',
-        executable='yolo_detector',
-        prefix='nice -n 10 taskset -c 0,1',
-        additional_env={'OMP_NUM_THREADS': '2', 'MKL_NUM_THREADS': '2'},
-        name='yolo_detector',
-        parameters=[{'confidence': 0.4, 'max_rate': 5.0, 'publish_image': False, 'use_sim_time': sim_time}],
-        output='screen',
-        condition=IfCondition(LaunchConfiguration('with_detection')),
-    )
-
-    # Carte 2D des missions (vue de dessus), pour toutes les missions
-    mission_map = Node(
-        package='drone_basics',
-        executable='mission_map',
-        name='mission_map',
-        parameters=[{'use_sim_time': sim_time}],
-        output='screen',
-        condition=IfCondition(LaunchConfiguration('with_gui')),
-    )
-
-    # Vue FPV : la caméra du drone, les détections et la cible suivie
-    fpv_view = Node(
-        package='drone_basics',
-        executable='fpv_view',
-        name='fpv_view',
-        parameters=[{'use_sim_time': sim_time}],
-        output='screen',
-        condition=IfCondition(LaunchConfiguration('with_gui')),
-    )
-
-    # Chaque nœud du projet reçoit ses paramètres + use_sim_time
-    nodes = [
-        Node(package='drone_basics', executable=name, name=name,
-             parameters=[params, {'use_sim_time': sim_time}], output='screen')
-        for name, params in NODES
-    ]
-
-    return LaunchDescription(
-        arguments + [agent, clock_bridge, camera_bridge, camera_tf, octomap, detector, mission_map, fpv_view] + nodes)
+    return LaunchDescription(arguments + [agent, clock_bridge, OpaqueFunction(function=the_drone)])

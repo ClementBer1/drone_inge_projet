@@ -1,0 +1,48 @@
+#!/bin/bash
+# Lance Gazebo et N drones PX4 (x500_depth) côte à côte, chacun sa propre instance PX4.
+#
+# Utilisation : bash lancer_essaim_px4.sh [N]        (N = 3 par défaut)
+#   Drone n (1..N) : instance PX4 n, identifiant MAVLink n+1, topics ROS /px4_n/fmu/...,
+#                    modèle Gazebo x500_depth_n, posé en (x = 0, y = ESPACEMENT*(n-1)).
+#   Ctrl+C arrête tous les drones (Gazebo se ferme avec le drone 1).
+# Prérequis : PX4 déjà compilé (make px4_sitl) et scripts/preparer_essaim_px4.sh lancé.
+# Puis :  ros2 launch drone_basics swarm.launch.py nb_drones:=N
+#         ros2 launch drone_basics pilotage.launch.py nb_drones:=N
+
+N=${1:-3}
+PX4_DIR=${PX4_DIR:-~/PX4-Autopilot}
+WORLD=${PX4_GZ_WORLD:-baylands}
+ESPACEMENT=${ESPACEMENT:-4}          # m entre deux drones au décollage
+AUTOSTART=4002                      # airframe gz_x500_depth
+PX4="$PX4_DIR/build/px4_sitl_default/bin/px4"
+
+[ -x "$PX4" ] || { echo "PX4 non compilé : cd $PX4_DIR && make px4_sitl"; exit 1; }
+cd "$PX4_DIR" || exit 1
+
+pids=()
+trap 'echo; echo "Arrêt des drones..."; kill "${pids[@]}" 2>/dev/null; wait; exit 0' INT TERM
+
+for n in $(seq 1 "$N"); do
+  y=$(( ESPACEMENT * (n - 1) ))
+  echo "Drone $n : instance PX4 $n, position (0, $y), topics /px4_$n/fmu/..."
+  if [ "$n" -eq 1 ]; then
+    # Le premier drone démarre Gazebo avec le monde
+    PX4_SYS_AUTOSTART=$AUTOSTART PX4_SIM_MODEL=gz_x500_depth PX4_GZ_WORLD=$WORLD \
+      PX4_GZ_MODEL_POSE="0,$y" "$PX4" -i "$n" -d > "/tmp/px4_$n.log" 2>&1 &
+    pids+=($!)
+    echo -n "Attente de Gazebo (monde $WORLD)"
+    until gz topic -l 2>/dev/null | grep -q "/world/$WORLD/clock"; do
+      echo -n "."; sleep 1
+    done
+    echo " prêt"
+  else
+    # Les suivants s'ajoutent au monde déjà lancé
+    PX4_GZ_STANDALONE=1 PX4_SYS_AUTOSTART=$AUTOSTART PX4_SIM_MODEL=gz_x500_depth \
+      PX4_GZ_WORLD=$WORLD PX4_GZ_MODEL_POSE="0,$y" "$PX4" -i "$n" -d > "/tmp/px4_$n.log" 2>&1 &
+    pids+=($!)
+  fi
+  sleep 3
+done
+
+echo "$N drone(s) lancé(s). Journaux : /tmp/px4_<n>.log   (Ctrl+C pour tout arrêter)"
+wait

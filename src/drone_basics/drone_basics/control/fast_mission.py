@@ -22,7 +22,7 @@ import math
 import numpy as np
 from px4_msgs.msg import TrajectorySetpoint
 
-from drone_basics.control.avoidance import MAP_FILE, Avoider
+from drone_basics.control.avoidance import Avoider
 from drone_basics.control.fast_path import Trajectory, plan_route
 from drone_basics.control.waypoint_mission import State, WaypointMission, enu_to_ned, run_mission
 
@@ -42,7 +42,7 @@ class FastMission(WaypointMission):
         self.max_slope = P('max_slope', 0.6)                # pente max de montée/descente (2,5D)
 
         self.avoider = Avoider(self, self.avoidance_reference)
-        map_file = P('map_file', MAP_FILE)
+        map_file = P('map_file', '') or self.avoider.map_file
         if self.avoider.load_map(map_file):
             n = int(self.avoider.grid.occupied().sum())
             self.get_logger().info(f'Carte chargée : {n} cases d\'obstacle ({map_file})')

@@ -46,8 +46,8 @@ class CloudFilter(Node):
         self.max_range = float(self.declare_parameter('max_range', 0.0).value)
 
         self.sub = self.create_subscription(
-            PointCloud2, '/drone/depth/points', self.on_cloud, qos_profile_sensor_data)
-        self.pub = self.create_publisher(PointCloud2, '/drone/depth/points_filtered', 10)
+            PointCloud2, 'drone/depth/points', self.on_cloud, qos_profile_sensor_data)
+        self.pub = self.create_publisher(PointCloud2, 'drone/depth/points_filtered', 10)
         self.count = 0
         self.get_logger().info(f'Filtre prêt : 1 pixel sur {self.step}, '
                                f'distance min {self.min_range} m')

@@ -32,7 +32,8 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import String
 from vision_msgs.msg import Detection3DArray
 
-from drone_basics.control.avoidance import BLOQUE, BUT_DANS_OBSTACLE, MAP_FILE, Avoider
+from drone_basics.common.drone_files import per_drone_file
+from drone_basics.control.avoidance import BLOQUE, BUT_DANS_OBSTACLE, Avoider
 from drone_basics.control.exploration import ExplorationMap
 from drone_basics.control.navigator import ARRIVE, ECHEC, Navigator
 from drone_basics.control.shapes import circle_points, perimeter
@@ -572,8 +573,9 @@ class MissionManager(WaypointMission):
 
         self.avoider = Avoider(self, lambda: None if self.home is None
                                else (self.home[:2], self.home[2] + self.cruise_alt))
-        if P('load_map', True) and self.avoider.load_map(MAP_FILE):
-            self.get_logger().info(f'Carte des obstacles chargée ({MAP_FILE})')
+        self.fog_file = per_drone_file(self, FOG_FILE)   # un brouillard par drone en essaim
+        if P('load_map', True) and self.avoider.load_map():
+            self.get_logger().info(f'Carte des obstacles chargée ({self.avoider.map_file})')
         self.nav = Navigator(self, v_max=P('max_speed', 8.0), a_max=P('max_accel', 4.0),
                              a_lat=P('max_lateral_accel', 4.0), lookahead=P('lookahead', 3.0),
                              stuck_timeout=P('stuck_timeout', 10.0))
@@ -598,10 +600,10 @@ class MissionManager(WaypointMission):
         self.create_subscription(String, 'mission/command', self.on_command, 10)
         self.create_subscription(PointStamped, 'mission/goto', self.on_goto, 10)
         self.create_subscription(Path, 'mission/pois', self.on_pois, latched)
-        self.create_subscription(Detection3DArray, '/people/identities_3d', self.on_people, 10)
-        self.create_subscription(Detection3DArray, '/drone/detections_3d', self.on_dets, 10)
-        self.create_subscription(Detection3DArray, '/drone/objects', self.on_objects, 10)
-        self.create_subscription(Detection3DArray, '/target/detections_3d', self.on_clicked, 10)
+        self.create_subscription(Detection3DArray, 'people/identities_3d', self.on_people, 10)
+        self.create_subscription(Detection3DArray, 'drone/detections_3d', self.on_dets, 10)
+        self.create_subscription(Detection3DArray, 'drone/objects', self.on_objects, 10)
+        self.create_subscription(Detection3DArray, 'target/detections_3d', self.on_clicked, 10)
         self.explored_pub = self.create_publisher(OccupancyGrid, 'mission/explored', latched)
         self.create_timer(0.05, self.control_loop)     # 20 consignes par seconde
         self.create_timer(1.0, self.publish_explored)
@@ -861,7 +863,7 @@ class MissionManager(WaypointMission):
             g = self.avoider.grid
             self.emap = ExplorationMap(g.origin, g.n, g.res, (-1e9, 1e9, -1e9, 1e9),
                                        self.view_range, self.hfov)
-            if self.emap.load(FOG_FILE):
+            if self.emap.load(self.fog_file):
                 self.get_logger().info(f'Brouillard repris du vol précédent : '
                                        f'{int(self.emap.seen.sum() * g.res ** 2)} m² déjà vus')
 
@@ -883,8 +885,8 @@ class MissionManager(WaypointMission):
     def save_memory(self):
         saved = self.avoider.save_map()
         if self.emap is not None:
-            os.makedirs(os.path.dirname(FOG_FILE), exist_ok=True)
-            self.emap.save(FOG_FILE)
+            os.makedirs(os.path.dirname(self.fog_file), exist_ok=True)
+            self.emap.save(self.fog_file)
         if saved:
             self.get_logger().info('Carte et brouillard enregistrés pour le prochain vol')
 

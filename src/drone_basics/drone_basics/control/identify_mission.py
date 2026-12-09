@@ -54,7 +54,7 @@ class IdentifyMission(WaypointMission):
         self.arrived_at = None
         self.scan_start = None
         self.last_new = None
-        self.create_subscription(Detection3DArray, '/people/identities_3d', self.on_people, 10)
+        self.create_subscription(Detection3DArray, 'people/identities_3d', self.on_people, 10)
 
     # ---------- Les personnes connues ----------
     def on_people(self, msg):

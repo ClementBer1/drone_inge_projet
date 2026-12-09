@@ -80,7 +80,7 @@ class FollowPerson(WaypointMission):
         self.scan_start, self.scan_center = None, 0.0
         self.scanning = False
         # D'où viennent les cibles, et lesquelles suivre (personnes, ou objet cliqué)
-        topic = P('detections_topic', '/drone/detections_3d')
+        topic = P('detections_topic', 'drone/detections_3d')
         self.target_class = P('target_class', 'person')
         self.scan_when_idle = P('scan_when_idle', True)   # false : attendre sans tourner
         self.create_subscription(Detection3DArray, topic, self.on_detections, 10)

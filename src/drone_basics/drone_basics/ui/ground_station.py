@@ -40,6 +40,7 @@ from rclpy.executors import SingleThreadedExecutor
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import String
 
+from drone_basics.common.drone_files import drone_name
 from drone_basics.ui.dashboard import Telemetry
 from drone_basics.ui.fpv_view import FpvView
 from drone_basics.ui.mission_map import MissionData, MissionMap
@@ -83,6 +84,13 @@ MISSIONS = [
         ('altitude', 'Altitude (m)', 'float', 4.0, (1.5, 30))]),
     ('land', 'Atterrissage d\'urgence', []),
 ]
+
+
+def set_default_altitude(altitude):
+    """Altitude proposée par défaut dans toutes les missions (décalée par drone en essaim)."""
+    for i, (key, title, params) in enumerate(MISSIONS):
+        MISSIONS[i] = (key, title, [(n, l, t, altitude if n == 'altitude' else d, o)
+                                    for n, l, t, d, o in params])
 
 
 class FpvLabel(QtWidgets.QLabel):
@@ -147,11 +155,12 @@ class GroundStation(QtWidgets.QMainWindow):
         self.req_pub = tele.create_publisher(String, 'mission/request', 10)
         self.poi_pub = tele.create_publisher(Path, 'mission/pois', latched)
         self.clicked_target = None  # cible-carte
-        tele.create_subscription(PointStamped, '/target/position', self.on_clicked_target,  # cible-carte
+        tele.create_subscription(PointStamped, 'target/position', self.on_clicked_target,  # cible-carte
                                  latched)
         self.pois = []
         self.flying = False
-        self.setWindowTitle('Poste de pilotage du drone')
+        name = drone_name(tele)                       # 'px4_1'... en essaim, '' sinon
+        self.setWindowTitle(f'Poste de pilotage du drone {name}'.strip())
         self.resize(1700, 980)
 
         split = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
@@ -652,6 +661,7 @@ def main(args=None):
     data = MissionData(node_name='station_map')
     fpv = FpvView(node_name='station_fpv', window=False)
     tele = Telemetry()
+    set_default_altitude(float(tele.declare_parameter('altitude', 4.0).value))
     executor = SingleThreadedExecutor()
     for node in (data, fpv, tele):
         executor.add_node(node)

@@ -71,14 +71,14 @@ class Telemetry(Node):
         self.events = deque(maxlen=60)    # (heure, temps de vol, texte)
         self.identities_seen = False
 
-        self.create_subscription(Odometry, '/drone/odom', self.on_odom, 10)
-        self.create_subscription(BatteryState, '/drone/battery', self.on_battery, 10)
-        self.create_subscription(NavSatFix, '/drone/gps', self.on_gps, 10)
-        self.create_subscription(Imu, '/drone/imu', self.on_imu, qos_profile_sensor_data)
-        self.create_subscription(Detection3DArray, '/people/identities_3d', self.on_identities, 10)
-        self.create_subscription(Detection3DArray, '/drone/objects', self.on_objects, 10)
+        self.create_subscription(Odometry, 'drone/odom', self.on_odom, 10)
+        self.create_subscription(BatteryState, 'drone/battery', self.on_battery, 10)
+        self.create_subscription(NavSatFix, 'drone/gps', self.on_gps, 10)
+        self.create_subscription(Imu, 'drone/imu', self.on_imu, qos_profile_sensor_data)
+        self.create_subscription(Detection3DArray, 'people/identities_3d', self.on_identities, 10)
+        self.create_subscription(Detection3DArray, 'drone/objects', self.on_objects, 10)
         if Wind is not None:
-            topic = self.declare_parameter('wind_topic', '/fmu/out/wind').value
+            topic = self.declare_parameter('wind_topic', 'fmu/out/wind').value
             self.create_subscription(Wind, topic, self.on_wind, qos_profile_sensor_data)
 
     def now(self):

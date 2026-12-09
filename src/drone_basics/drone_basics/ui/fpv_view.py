@@ -64,21 +64,21 @@ class FpvView(Node):
         self.tf_listener = TransformListener(self.tf_buffer, self)
         one = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT,
                          history=HistoryPolicy.KEEP_LAST, depth=1)
-        self.create_subscription(Image, '/drone/camera/image_raw', self.on_image, one)
-        self.create_subscription(Detection2DArray, '/drone/detections', self.on_dets, 10)
-        self.create_subscription(CameraInfo, '/drone/camera/camera_info', self.on_info,
+        self.create_subscription(Image, 'drone/camera/image_raw', self.on_image, one)
+        self.create_subscription(Detection2DArray, 'drone/detections', self.on_dets, 10)
+        self.create_subscription(CameraInfo, 'drone/camera/camera_info', self.on_info,
                                  qos_profile_sensor_data)
         self.create_subscription(PointStamped, 'mission/target', self.on_target, 1)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(String, 'mission/status', self.on_status, latched)
         # Cible désignée au clic (target_tracker)
-        self.create_subscription(Detection2DArray, '/target/detections', self.on_target_box, 10)
-        self.create_subscription(String, '/target/status', self.on_target_status, 10)
-        self.pub_select = self.create_publisher(RegionOfInterest, '/fpv/select', 10)
-        self.pub_goto_px = self.create_publisher(PointStamped, '/fpv/goto_pixel', 10)
+        self.create_subscription(Detection2DArray, 'target/detections', self.on_target_box, 10)
+        self.create_subscription(String, 'target/status', self.on_target_status, 10)
+        self.pub_select = self.create_publisher(RegionOfInterest, 'fpv/select', 10)
+        self.pub_goto_px = self.create_publisher(PointStamped, 'fpv/goto_pixel', 10)
         self.target_box, self.target_box_time, self.target_status = None, 0.0, 'aucune'
         self.idents, self.idents_time = [], 0.0
-        self.create_subscription(Detection2DArray, '/people/identities', self.on_idents, 10)
+        self.create_subscription(Detection2DArray, 'people/identities', self.on_idents, 10)
         self.drag_start, self.drag_now = None, None
         self.disp_scale = 1.0
         self.window_ready = False

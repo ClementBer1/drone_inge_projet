@@ -60,8 +60,8 @@ class FaceDetectorNode(Node):
         qos = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT,
                          history=HistoryPolicy.KEEP_LAST, depth=1)
         self.create_subscription(Image, topic, self.on_image, qos)
-        self.pub = self.create_publisher(Detection2DArray, '/faces/detections', 10)
-        self.pub_image = self.create_publisher(Image, '/faces/image', 10)
+        self.pub = self.create_publisher(Detection2DArray, 'faces/detections', 10)
+        self.pub_image = self.create_publisher(Image, 'faces/image', 10)
         self.frames, self.t0, self.fps = 0, time.time(), 0.0
         self.seen = set()
         self.get_logger().info(f'Visages : écoute de {topic}')

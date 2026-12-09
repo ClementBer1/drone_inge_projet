@@ -79,14 +79,14 @@ class MissionData(Node):
         self.create_subscription(Path, 'mission/plan', self.on_plan, latched)
         self.create_subscription(Path, 'mission/path', self.on_path, 1)
         self.create_subscription(PointStamped, 'mission/target', self.on_target, 1)
-        self.create_subscription(Detection3DArray, '/drone/detections_3d', self.on_seen, 10)
+        self.create_subscription(Detection3DArray, 'drone/detections_3d', self.on_seen, 10)
         # Ordres envoyés à la mission (goto_mission)
         self.goto_pub = self.create_publisher(PointStamped, 'mission/goto', 10)
         self.list_pub = self.create_publisher(Path, 'mission/goto_list', 10)
         self.cmd_pub = self.create_publisher(String, 'mission/command', 10)
-        self.create_subscription(Odometry, '/drone/odom', self.on_odom, 10)
-        self.create_subscription(OccupancyGrid, '/drone/obstacles', self.on_grid, latched)
-        self.create_subscription(Detection3DArray, '/drone/objects', self.on_objects, 10)
+        self.create_subscription(Odometry, 'drone/odom', self.on_odom, 10)
+        self.create_subscription(OccupancyGrid, 'drone/obstacles', self.on_grid, latched)
+        self.create_subscription(Detection3DArray, 'drone/objects', self.on_objects, 10)
         self.create_subscription(OccupancyGrid, 'mission/explored', self.on_explored, latched)
 
     @staticmethod

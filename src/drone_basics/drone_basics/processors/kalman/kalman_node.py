@@ -35,9 +35,9 @@ class KalmanNode(Node):
         self.last_imu_time = None
         self.last_q = None       # dernière orientation reçue de l'IMU
 
-        self.create_subscription(Imu, '/drone/imu', self.on_imu, 10)
-        self.create_subscription(NavSatFix, '/drone/gps', self.on_gps, 10)
-        self.pub = self.create_publisher(Odometry, '/kalman/odom', 10)
+        self.create_subscription(Imu, 'drone/imu', self.on_imu, 10)
+        self.create_subscription(NavSatFix, 'drone/gps', self.on_gps, 10)
+        self.pub = self.create_publisher(Odometry, 'kalman/odom', 10)
         self.create_timer(1.0 / self.get_parameter('publish_rate').value, self.publish)
 
         self.get_logger().info('kalman_node : en attente du premier fix GPS...')

@@ -54,14 +54,14 @@ class PersonIdentifier(Node):
         self.tf_listener = TransformListener(self.tf_buffer, self)
         one = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT,
                          history=HistoryPolicy.KEEP_LAST, depth=2)
-        self.create_subscription(Image, '/drone/camera/image_raw', self.on_image, one)
-        self.create_subscription(Detection2DArray, '/drone/detections', self.on_detections, 10)
-        self.create_subscription(Detection2DArray, '/faces/detections', self.on_faces, 10)
-        self.create_subscription(PointCloud2, '/drone/depth/points_filtered', self.on_cloud, 5)
-        self.create_subscription(CameraInfo, '/drone/camera/camera_info', self.on_info,
+        self.create_subscription(Image, 'drone/camera/image_raw', self.on_image, one)
+        self.create_subscription(Detection2DArray, 'drone/detections', self.on_detections, 10)
+        self.create_subscription(Detection2DArray, 'faces/detections', self.on_faces, 10)
+        self.create_subscription(PointCloud2, 'drone/depth/points_filtered', self.on_cloud, 5)
+        self.create_subscription(CameraInfo, 'drone/camera/camera_info', self.on_info,
                                  qos_profile_sensor_data)
-        self.pub_2d = self.create_publisher(Detection2DArray, '/people/identities', 10)
-        self.pub_3d = self.create_publisher(Detection3DArray, '/people/identities_3d', 10)
+        self.pub_2d = self.create_publisher(Detection2DArray, 'people/identities', 10)
+        self.pub_3d = self.create_publisher(Detection3DArray, 'people/identities_3d', 10)
         self.create_timer(30.0, self.lib.save)
         self.create_timer(1.0, self.publish_known)
         known = ', '.join(self.lib.label(p) for p in self.lib.people) or 'aucune'

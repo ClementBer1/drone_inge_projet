@@ -74,16 +74,16 @@ class ObjectLocator(Node):
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
-        self.create_subscription(Detection2DArray, '/drone/detections', self.on_detections, 10)
-        self.create_subscription(PointCloud2, '/drone/depth/points_filtered', self.on_cloud, 5)
-        self.create_subscription(Odometry, '/drone/odom', self.on_odom, 10)
-        self.create_subscription(CameraInfo, '/drone/camera/camera_info', self.on_info,
+        self.create_subscription(Detection2DArray, 'drone/detections', self.on_detections, 10)
+        self.create_subscription(PointCloud2, 'drone/depth/points_filtered', self.on_cloud, 5)
+        self.create_subscription(Odometry, 'drone/odom', self.on_odom, 10)
+        self.create_subscription(CameraInfo, 'drone/camera/camera_info', self.on_info,
                                  qos_profile_sensor_data)
-        self.pub_objects = self.create_publisher(Detection3DArray, '/drone/objects', 10)
-        self.pub_markers = self.create_publisher(MarkerArray, '/drone/objects/markers', 10)
+        self.pub_objects = self.create_publisher(Detection3DArray, 'drone/objects', 10)
+        self.pub_markers = self.create_publisher(MarkerArray, 'drone/objects/markers', 10)
         # Toutes les détections localisées de l'image en cours, sans mémoire
         # (pour les missions qui suivent quelqu'un en mouvement)
-        self.pub_now = self.create_publisher(Detection3DArray, '/drone/detections_3d', 10)
+        self.pub_now = self.create_publisher(Detection3DArray, 'drone/detections_3d', 10)
         self.create_timer(1.0, self.publish_all)
 
         self.get_logger().info(f'Localisation 3D prête : classes {sorted(self.classes)}, '

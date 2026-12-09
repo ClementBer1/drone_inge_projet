@@ -1,0 +1,85 @@
+"""Lance un ESSAIM de drones : chaque drone vole et cartographie de son côté.
+
+Utilisation (3 terminaux) :
+    1) bash ~/drone_inge_projet/scripts/lancer_essaim_px4.sh 3      (Gazebo + 3 PX4)
+    2) ros2 launch drone_basics swarm.launch.py nb_drones:=3
+    3) ros2 launch drone_basics pilotage.launch.py nb_drones:=3     (1 poste par drone)
+Une seule fois avant : bash ~/drone_inge_projet/scripts/preparer_essaim_px4.sh
+
+Drone n (n = 1..nb_drones) = instance PX4 n, espace de noms /px4_n :
+    /px4_n/fmu/...          topics PX4
+    /px4_n/drone/odom ...   topics du projet
+    /px4_n/mission/...      ordres et état des missions
+    /px4_n/tf               son arbre TF (odom = son point de décollage)
+Chaque drone a sa carte : maps/carte_obstacles_px4_n.npz, maps/brouillard_px4_n.npz.
+
+Options :
+    nb_drones:=3            nombre de drones
+    with_detection:=true    YOLO sur chaque drone (gourmand : 1 détecteur par drone)
+    detection_rate:=2.0     images analysées par seconde et par drone
+    with_map:=false         sans OctoMap (la carte d'évitement reste construite)
+    with_gui:=true          carte 2D + vue FPV de CHAQUE drone (2 fenêtres par drone)
+    with_agent:=false       si un agent Micro XRCE-DDS tourne déjà (un seul pour tous)
+    depth_scoped:=false     modèle PX4 non corrigé : NE marche PAS à plusieurs drones
+    world:=baylands         monde Gazebo
+"""
+
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+from drone_basics.launch_drone import drone_actions
+
+
+def value(context, name):
+    return LaunchConfiguration(name).perform(context)
+
+
+def true(context, name):
+    return value(context, name).lower() in ('true', '1', 'yes')
+
+
+def the_drones(context):
+    config_dir = os.path.join(get_package_share_directory('drone_basics'), 'config')
+    n = int(value(context, 'nb_drones'))
+    actions = [LogInfo(msg=f'Essaim : {n} drone(s), espaces de noms '
+                           + ', '.join(f'/px4_{i}' for i in range(1, n + 1)))]
+    for i in range(1, n + 1):
+        actions += drone_actions(
+            i, config_dir, world=value(context, 'world'),
+            sim_time=true(context, 'use_sim_time'), cameras=true(context, 'with_cameras'),
+            octomap=true(context, 'with_map'), detection=true(context, 'with_detection'),
+            gui=true(context, 'with_gui'), sigma_accel=float(value(context, 'sigma_accel')),
+            detection_rate=float(value(context, 'detection_rate')),
+            depth_scoped=true(context, 'depth_scoped'))
+    return actions
+
+
+def generate_launch_description():
+    args = [
+        ('nb_drones', '3', 'Nombre de drones (instances PX4 1..n)'),
+        ('with_agent', 'true', "Lancer l'agent Micro XRCE-DDS (un seul pour tous les drones)"),
+        ('with_cameras', 'true', 'Lancer le pont Gazebo des caméras'),
+        ('with_map', 'true', 'Lancer la cartographie 3D OctoMap de chaque drone'),
+        ('with_detection', 'true', 'Lancer la détection YOLO de chaque drone'),
+        ('detection_rate', '2.0', 'Images analysées par seconde et par drone'),
+        ('with_gui', 'false', 'Carte 2D + vue FPV de chaque drone'),
+        ('use_sim_time', 'true', "Utiliser l'horloge de Gazebo (simulation)"),
+        ('sigma_accel', '0.5', 'Bruit accéléromètre du filtre de Kalman (m/s²)'),
+        ('world', 'baylands', 'Nom du monde Gazebo'),
+        ('depth_scoped', 'true', 'Profondeur sur un topic propre à chaque drone'),
+    ]
+    agent = ExecuteProcess(cmd=['MicroXRCEAgent', 'udp4', '-p', '8888'], output='log',
+                           condition=IfCondition(LaunchConfiguration('with_agent')))
+    clock_bridge = Node(package='ros_gz_bridge', executable='parameter_bridge',
+                        name='clock_bridge',
+                        arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock'],
+                        output='screen', condition=IfCondition(LaunchConfiguration('use_sim_time')))
+    return LaunchDescription(
+        [DeclareLaunchArgument(n, default_value=d, description=t) for n, d, t in args]
+        + [agent, clock_bridge, OpaqueFunction(function=the_drones)])

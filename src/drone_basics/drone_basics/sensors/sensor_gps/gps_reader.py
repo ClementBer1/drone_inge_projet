@@ -15,13 +15,13 @@ from drone_basics.common.px4_utils import PX4_QOS, is_valid
 class GpsReader(Node):
     def __init__(self):
         super().__init__('gps_reader')
-        self.declare_parameter('px4_topic', '/fmu/out/vehicle_gnss')
+        self.declare_parameter('px4_topic', 'fmu/out/vehicle_gnss')
         self.declare_parameter('frame', 'gps_link')
         self.frame = self.get_parameter('frame').value
 
         self.create_subscription(
             VehicleGnss, self.get_parameter('px4_topic').value, self.callback, PX4_QOS)
-        self.pub = self.create_publisher(NavSatFix, '/drone/gps', 10)
+        self.pub = self.create_publisher(NavSatFix, 'drone/gps', 10)
         self.get_logger().info('gps_reader : publication sur /drone/gps')
 
     def callback(self, msg):

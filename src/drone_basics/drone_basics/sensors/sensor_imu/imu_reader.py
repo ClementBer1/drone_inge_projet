@@ -19,8 +19,8 @@ class ImuReader(Node):
     def __init__(self):
         super().__init__('imu_reader')
         # Noms des topics PX4, modifiables au lancement si besoin
-        self.declare_parameter('sensor_topic', '/fmu/out/sensor_combined')
-        self.declare_parameter('attitude_topic', '/fmu/out/vehicle_attitude')
+        self.declare_parameter('sensor_topic', 'fmu/out/sensor_combined')
+        self.declare_parameter('attitude_topic', 'fmu/out/vehicle_attitude')
         self.declare_parameter('body_frame', 'base_link')
         self.body_frame = self.get_parameter('body_frame').value
 
@@ -32,7 +32,7 @@ class ImuReader(Node):
         self.create_subscription(
             SensorCombined, self.get_parameter('sensor_topic').value,
             self.on_sensors, PX4_QOS)
-        self.pub = self.create_publisher(Imu, '/drone/imu', 10)
+        self.pub = self.create_publisher(Imu, 'drone/imu', 10)
         self.get_logger().info('imu_reader : publication sur /drone/imu')
 
     def on_attitude(self, msg):

@@ -30,7 +30,7 @@ class SearchMission(CoverageMission):
         # L'évitement d'obstacles est un objet à part, partagé avec d'autres missions
         self.avoider = Avoider(self, self.avoidance_reference)
         self.found = []
-        self.create_subscription(Detection3DArray, '/drone/objects', self.on_objects, 10)
+        self.create_subscription(Detection3DArray, 'drone/objects', self.on_objects, 10)
 
     def avoidance_reference(self):
         """Centre de la grille et altitude de vol, dès que le point de départ est connu."""

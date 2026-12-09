@@ -31,6 +31,7 @@ from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py import point_cloud2
 from tf2_ros import Buffer, TransformException, TransformListener
 
+from drone_basics.common.drone_files import per_drone_file
 from drone_basics.control.planning import ObstacleGrid, transform_points
 
 # Carte des obstacles partagée entre les missions (enregistrée à la fin d'une mission)
@@ -67,11 +68,13 @@ class Avoider:
         self.stuck_since = None
         self.last_plan = -1e9
 
+        self.map_file = per_drone_file(node, MAP_FILE)   # une carte par drone en essaim
+
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, node)
-        node.create_subscription(PointCloud2, '/drone/depth/points_filtered', self.on_cloud, 5)
+        node.create_subscription(PointCloud2, 'drone/depth/points_filtered', self.on_cloud, 5)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.grid_pub = node.create_publisher(OccupancyGrid, '/drone/obstacles', latched)
+        self.grid_pub = node.create_publisher(OccupancyGrid, 'drone/obstacles', latched)
         node.create_timer(1.0, self.publish_grid)
 
     def now(self):
@@ -192,8 +195,9 @@ class Avoider:
                                     throttle_duration_sec=1.0)
 
     # ---------- Sauvegarde / chargement de la carte ----------
-    def save_map(self, path=MAP_FILE):
+    def save_map(self, path=None):
         """Enregistre la carte (et une copie datée). Retourne le chemin, ou None."""
+        path = path or self.map_file
         if self.grid is None or not self.grid.occupied().any():
             return None
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -202,9 +206,10 @@ class Avoider:
         shutil.copy(path, dated)
         return path
 
-    def load_map(self, path=MAP_FILE):
+    def load_map(self, path=None):
         """Charge une carte enregistrée : les obstacles sont connus dès le décollage.
         La caméra continue de compléter la carte en vol (obstacles nouveaux)."""
+        path = path or self.map_file
         if not os.path.exists(path):
             return False
         # On garde le seuil de la carte enregistrée ; seule la marge de sécurité peut changer

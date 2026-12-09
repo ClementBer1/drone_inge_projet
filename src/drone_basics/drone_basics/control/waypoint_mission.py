@@ -15,7 +15,7 @@ ajouter, les informations affichées par la carte 2D (mission_map) :
     mission/path    (nav_msgs/Path)              chemin en cours : drone -> ... -> waypoint
     mission/zone    (geometry_msgs/PolygonStamped) zone de la mission, si elle en a une
     mission/target  (geometry_msgs/PointStamped)  cible suivie, si la mission en a une
-Noms relatifs : avec un namespace (essaim), ils deviennent /drone_1/mission/... etc.
+Noms relatifs : avec un namespace (essaim), ils deviennent /px4_1/mission/... etc.
 """
 
 import math
@@ -65,8 +65,8 @@ class WaypointMission(Node):
                                              0.0, 0.0, 5.0])
         self.declare_parameter('acceptance_radius', 0.5)  # m : distance pour valider un point
         self.declare_parameter('hold_time', 1.0)          # s : temps à rester sur chaque point
-        self.declare_parameter('status_topic', '/fmu/out/vehicle_status_v5')
-        self.declare_parameter('command_topic', '/fmu/in/vehicle_command_v1')
+        self.declare_parameter('status_topic', 'fmu/out/vehicle_status_v5')
+        self.declare_parameter('command_topic', 'fmu/in/vehicle_command_v1')
         # Identifiant MAVLink du drone visé (instance PX4 n -> n + 1), utile en essaim
         self.declare_parameter('target_system', 1)
 
@@ -94,13 +94,13 @@ class WaypointMission(Node):
         self.finished = False       # True : le nœud peut s'arrêter
 
         # ---------- Communication ----------
-        self.create_subscription(Odometry, '/drone/odom', self.on_odom, 10)
+        self.create_subscription(Odometry, 'drone/odom', self.on_odom, 10)
         self.create_subscription(VehicleStatus, self.get_parameter('status_topic').value,
                                  self.on_status, PX4_QOS)
         self.mode_pub = self.create_publisher(
-            OffboardControlMode, '/fmu/in/offboard_control_mode', PX4_QOS)
+            OffboardControlMode, 'fmu/in/offboard_control_mode', PX4_QOS)
         self.setpoint_pub = self.create_publisher(
-            TrajectorySetpoint, '/fmu/in/trajectory_setpoint', PX4_QOS)
+            TrajectorySetpoint, 'fmu/in/trajectory_setpoint', PX4_QOS)
         self.command_pub = self.create_publisher(
             VehicleCommand, self.get_parameter('command_topic').value, PX4_QOS)
 

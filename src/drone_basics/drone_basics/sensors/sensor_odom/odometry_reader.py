@@ -20,7 +20,7 @@ from drone_basics.common.px4_utils import (
 class OdometryReader(Node):
     def __init__(self):
         super().__init__('odometry_reader')
-        self.declare_parameter('px4_topic', '/fmu/out/vehicle_odometry')
+        self.declare_parameter('px4_topic', 'fmu/out/vehicle_odometry')
         self.declare_parameter('world_frame', 'odom')
         self.declare_parameter('body_frame', 'base_link')
         self.world_frame = self.get_parameter('world_frame').value
@@ -28,7 +28,7 @@ class OdometryReader(Node):
 
         self.create_subscription(
             VehicleOdometry, self.get_parameter('px4_topic').value, self.callback, PX4_QOS)
-        self.pub = self.create_publisher(Odometry, '/drone/odom', 10)
+        self.pub = self.create_publisher(Odometry, 'drone/odom', 10)
         # Diffusion de la position du drone dans l'arbre des repères (TF)
         self.tf_broadcaster = TransformBroadcaster(self)
         self.get_logger().info('odometry_reader : publication sur /drone/odom')

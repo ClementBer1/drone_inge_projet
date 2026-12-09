@@ -73,17 +73,17 @@ class TargetTracker(Node):
         one = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT,
                          history=HistoryPolicy.KEEP_LAST, depth=1)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.create_subscription(Image, '/drone/camera/image_raw', self.on_image, one)
-        self.create_subscription(CameraInfo, '/drone/camera/camera_info', self.on_info,
+        self.create_subscription(Image, 'drone/camera/image_raw', self.on_image, one)
+        self.create_subscription(CameraInfo, 'drone/camera/camera_info', self.on_info,
                                  qos_profile_sensor_data)
-        self.create_subscription(PointCloud2, '/drone/depth/points', self.on_cloud,
+        self.create_subscription(PointCloud2, 'drone/depth/points', self.on_cloud,
                                  qos_profile_sensor_data)
-        self.create_subscription(RegionOfInterest, '/fpv/select', self.on_select, 10)
-        self.create_subscription(PointStamped, '/fpv/goto_pixel', self.on_goto_pixel, 10)
-        self.pub_2d = self.create_publisher(Detection2DArray, '/target/detections', 10)
-        self.pub_3d = self.create_publisher(Detection3DArray, '/target/detections_3d', 10)
-        self.pub_pos = self.create_publisher(PointStamped, '/target/position', latched)
-        self.pub_status = self.create_publisher(String, '/target/status', 10)
+        self.create_subscription(RegionOfInterest, 'fpv/select', self.on_select, 10)
+        self.create_subscription(PointStamped, 'fpv/goto_pixel', self.on_goto_pixel, 10)
+        self.pub_2d = self.create_publisher(Detection2DArray, 'target/detections', 10)
+        self.pub_3d = self.create_publisher(Detection3DArray, 'target/detections_3d', 10)
+        self.pub_pos = self.create_publisher(PointStamped, 'target/position', latched)
+        self.pub_status = self.create_publisher(String, 'target/status', 10)
         self.pub_goto = self.create_publisher(PointStamped, 'mission/goto', 10)
         self.create_timer(1.0, self.publish_status)
         self.get_logger().info('Cible au clic prête : clic gauche dans la vue FPV pour désigner')
