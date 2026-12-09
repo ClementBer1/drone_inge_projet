@@ -74,6 +74,10 @@ class FleetData(Node):
         self.drones = [d.strip() for d in
                        self.declare_parameter('drones', 'uav_1,uav_2,uav_3').value.split(',')
                        if d.strip()]
+        # Repli si fusion_carte ne répond pas : départs alignés (scripts/lancer_essaim_px4.sh)
+        spacing = float(self.declare_parameter('depart_espacement_m', 4.0).value)
+        self.starts = {d: (0.0, spacing * i) for i, d in enumerate(self.drones)}
+        self.origins_t = None                    # dernière réception de flotte/origines
         self.obstacles = self.explored = None
         self.version = 0                         # augmente à chaque nouvelle carte
         self.origins = {'drones': {}, 'antenne': None}
@@ -117,6 +121,7 @@ class FleetData(Node):
 
     def on_origins(self, msg):
         self.origins = json.loads(msg.data)
+        self.origins_t = self.now()
 
     def on_odom(self, d, msg):
         p = msg.pose.pose.position
@@ -125,7 +130,7 @@ class FleetData(Node):
     # ---------- Repères : monde <-> drone ----------
     def offset(self, d):
         o = self.origins.get('drones', {}).get(d)
-        return tuple(o) if o else None
+        return tuple(o) if o else self.starts.get(d)
 
     def to_world(self, d, xy):
         off = self.offset(d)
@@ -653,6 +658,12 @@ class FleetStation(QtWidgets.QMainWindow):
         if not hasattr(self, 'table'):
             return                                    # fenêtre en construction
         data, now = self.data, self.data.now()
+        if data.origins_t is None and not getattr(self, 'warned_fusion', False):
+            self.started = getattr(self, 'started', None) or time.monotonic()
+            if time.monotonic() - self.started > 10.0:
+                self.warned_fusion = True
+                self.log('ATTENTION : aucun message de fusion_carte (repères, carte commune). '
+                         'Drones placés à leur départ déclaré. Voir le terminal de sol.launch.py')
         if data.version != self.map_version:
             self.map_version = data.version
             if data.explored is not None:
@@ -709,6 +720,8 @@ class FleetStation(QtWidgets.QMainWindow):
             status = 'HORS LIAISON — ' + status
         elif pos is None:
             status = '(pas encore de position) ' + status
+        elif self.data.origins_t is None:
+            status = '[fusion_carte muette] ' + status
         elif self.data.origins.get('source', {}).get(s['name']) == 'depart':
             status = '[sans GPS] ' + status
         r = s['radio']
