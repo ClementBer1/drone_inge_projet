@@ -1,0 +1,32 @@
+# Mission « trajet rapide » : parcourir des étapes le plus vite possible sur une carte connue.
+# La carte vient de la dernière search_mission (~/drone_inge_projet/maps/carte_obstacles.npz).
+# Utilisation :
+#   ros2 run drone_basics fast_mission --ros-args \
+#     --params-file ~/drone_inge_projet/src/drone_basics/config/fast_mission.yaml -p use_sim_time:=true
+fast_mission:
+  ros__parameters:
+    # Étapes (x, y, z) en mètres par rapport au décollage ; z est ignoré (on vole à `altitude`).
+    # Ici : un tour du terrain de test, qui passe entre les poteaux et le mur.
+    waypoints: [28.0, -8.0, 4.0,  28.0, 8.0, 4.0,  0.0, 8.0, 4.0,  0.0, 0.0, 4.0]
+    altitude: 4.0              # m : la MÊME altitude que la mission qui a fait la carte
+
+    # ----- Performances (à augmenter progressivement) -----
+    max_speed: 8.0             # m/s
+    max_accel: 4.0             # m/s² pour accélérer et freiner
+    max_lateral_accel: 4.0     # m/s² dans les virages : plus grand = virages plus rapides
+    max_turn_radius: 6.0       # m : rayon max des virages arrondis
+    gate_tolerance: 1.0        # m : distance max à laquelle on passe des étapes
+
+    # ----- Sécurités -----
+    max_tracking_error: 2.0    # m de retard avant que la trajectoire « attende » le drone
+    check_ahead: 15.0          # m vérifiés devant : un obstacle nouveau -> freinage + nouveau calcul
+    safety_radius: 1.5         # m de marge autour des obstacles
+    obstacle_band_below: 1.5
+    obstacle_band_above: 2.0
+
+    # ----- Évitement 2,5D : passer PAR-DESSUS les obstacles pas trop hauts -----
+    max_climb: 6.0             # m : montée max au-dessus de l'altitude de vol (0 = toujours contourner)
+    vertical_clearance: 1.5    # m de marge au-dessus d'un obstacle survolé
+    climb_weight: 3.0          # 1 m de montée "coûte" 3 m de détour : survoler ou contourner ?
+    camera_vfov_deg: 58.0      # champ vertical de la caméra de profondeur (sommet vu ou non)
+    max_slope: 0.6             # pente max de montée/descente (0,6 = environ 31°)

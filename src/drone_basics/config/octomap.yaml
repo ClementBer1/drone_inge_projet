@@ -1,0 +1,11 @@
+# Réglages de la cartographie 3D (octomap_server)
+octomap_server:
+  ros__parameters:
+    frame_id: odom              # repère fixe de la carte (le monde)
+    base_frame_id: base_link    # repère du drone
+    resolution: 0.2             # taille des cubes (m) : 0.2 = bon compromis précision / vitesse
+    sensor_model.max_range: 10.0  # au-delà de 10 m, la profondeur est trop imprécise
+    sensor_model.hit: 0.7       # confiance ajoutée quand un rayon touche un cube
+    sensor_model.miss: 0.4      # confiance retirée quand un rayon traverse un cube
+    use_height_map: true        # couleur des cubes selon leur hauteur
+    latch: false                # recommandé pendant la construction de la carte

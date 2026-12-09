@@ -1,0 +1,25 @@
+# Mission d'identification : aller voir chaque personne de face pour relier visage et silhouette.
+# Nécessite person_identifier et face_detector sur la caméra du drone (lancés par drone.launch.py).
+# Utilisation :
+#   ros2 run drone_basics identify_mission --ros-args \
+#     --params-file ~/drone_inge_projet/src/drone_basics/config/identify_mission.yaml -p use_sim_time:=true
+identify_mission:
+  ros__parameters:
+    altitude: 3.0              # m : altitude des déplacements
+    face_altitude: 2.2         # m : altitude pour voir les visages (caméra à l'horizontale)
+    face_distance: 3.5         # m : distance de la personne pendant l'observation
+    min_person_distance: 2.5   # m : jamais plus près de quiconque (ni survol, ni frôlement)
+    orbit_step_deg: 45.0       # ° : pas autour d'une personne qui tourne le dos
+    orbit_dwell: 3.0           # s d'arrêt à chaque pas (le temps de détecter le visage)
+    orbit_max_steps: 8         # 8 x 45° = un tour complet, puis abandon
+    scan_time: 40.0            # s sans nouvelle personne -> bilan et atterrissage
+    lookahead: 2.5
+
+    # ----- Évitement d'obstacles (2,5D) -----
+    safety_radius: 1.5
+    obstacle_band_below: 2.0   # à 3 m : tout ce qui dépasse 1 m est un obstacle
+    obstacle_max_range: 12.0
+    max_climb: 3.0
+    vertical_clearance: 1.5
+    climb_weight: 3.0
+    camera_vfov_deg: 58.0

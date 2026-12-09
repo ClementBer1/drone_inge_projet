@@ -1,0 +1,33 @@
+# Pont Gazebo -> ROS 2 pour les caméras du drone x500_depth (caméra OAK-D Lite).
+# Utilisé uniquement en simulation. Sur le vrai drone, le pilote de la caméra
+# publiera directement sur les mêmes topics /drone/...
+#
+# Vérifier les noms côté Gazebo avec :  gz topic -l
+# Le mot "default" est le nom du monde : il change si on lance un autre monde.
+
+# Caméra couleur IMX214 (1920 x 1080, 30 images/s)
+- ros_topic_name: "/drone/camera/image_raw"
+  gz_topic_name: "/world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/drone/camera/camera_info"
+  gz_topic_name: "/world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  direction: GZ_TO_ROS
+
+# Caméra de profondeur (640 x 480, distance en mètres pour chaque pixel, de 0,2 à 19,1 m)
+- ros_topic_name: "/drone/depth/image"
+  gz_topic_name: "/depth_camera"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+# Nuage de points 3D calculé à partir de la profondeur
+- ros_topic_name: "/drone/depth/points"
+  gz_topic_name: "/depth_camera/points"
+  ros_type_name: "sensor_msgs/msg/PointCloud2"
+  gz_type_name: "gz.msgs.PointCloudPacked"
+  direction: GZ_TO_ROS

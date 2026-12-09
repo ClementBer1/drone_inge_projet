@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Mémoire partagée agrandie : les grosses images (webcam, caméra du drone)
+     passent entre les nœuds d'un même PC sans être découpées ni perdues. -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>memoire_partagee</transport_id>
+      <type>SHM</type>
+      <segment_size>33554432</segment_size>
+    </transport_descriptor>
+    <transport_descriptor>
+      <transport_id>reseau</transport_id>
+      <type>UDPv4</type>
+    </transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="profil_drone" is_default_profile="true">
+    <rtps>
+      <useBuiltinTransports>false</useBuiltinTransports>
+      <userTransports>
+        <transport_id>memoire_partagee</transport_id>
+        <transport_id>reseau</transport_id>
+      </userTransports>
+    </rtps>
+  </participant>
+</profiles>

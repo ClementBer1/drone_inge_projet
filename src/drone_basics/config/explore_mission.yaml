@@ -1,0 +1,30 @@
+# Exploration autonome : le drone découvre seul la zone, de frontière en frontière.
+# Utilisation :
+#   ros2 run drone_basics explore_mission --ros-args \
+#     --params-file ~/drone_inge_projet/src/drone_basics/config/explore_mission.yaml -p use_sim_time:=true
+explore_mission:
+  ros__parameters:
+    # ----- La zone à explorer (m, par rapport au décollage) : xmin, xmax, ymin, ymax -----
+    zone: [-30.0, 30.0, -30.0, 30.0]
+    altitude: 4.0            # m : la caméra frontale voit les personnes et les obstacles
+    view_range: 10.0         # m : au-delà, on ne considère pas la zone comme "vue"
+    camera_hfov_deg: 70.0    # champ horizontal de la caméra
+    gain_radius: 5.0         # m : rayon où l'on mesure l'inconnu autour d'une frontière
+    min_gain: 6.0            # m² : moins que ça à découvrir -> frontière ignorée
+    goal_radius: 1.5         # m : frontière atteinte
+    spin_step_deg: 90.0      # tour d'horizon à chaque frontière : 4 pas de 90°
+    spin_dwell: 1.2          # s par pas
+    lookahead: 3.0           # m : la consigne avance devant le drone (limite la vitesse)
+    stuck_timeout: 8.0       # s bloqué -> frontière abandonnée
+    max_time: 600.0          # s : durée max, puis retour au départ
+    battery_return: 30.0     # % : batterie sous ce seuil -> retour au départ
+
+    # ----- Évitement d'obstacles (2,5D) -----
+    safety_radius: 1.5
+    obstacle_band_below: 1.5
+    obstacle_max_range: 12.0
+    min_hits: 3
+    max_climb: 3.0
+    vertical_clearance: 1.5
+    climb_weight: 3.0
+    camera_vfov_deg: 58.0

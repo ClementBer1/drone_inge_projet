@@ -1,0 +1,28 @@
+# Mission de recherche : zone à balayer et réglages de l'évitement d'obstacles
+# Utilisation :
+#   ros2 run drone_basics search_mission --ros-args \
+#     --params-file ~/drone_inge_projet/src/drone_basics/config/search_mission.yaml -p use_sim_time:=true
+search_mission:
+  ros__parameters:
+    # ----- La zone (m, x Est, y Nord, par rapport au décollage) -----
+    polygon: [-5.0, -12.0, 30.0, -12.0, 30.0, 12.0, -5.0, 12.0]
+    altitude: 4.0            # assez bas pour que la caméra frontale voie les personnes
+    spacing: 8.0             # écart entre passages : la caméra regarde devant, pas dessous
+    sweep_angle_deg: 0.0     # passages orientés Est-Ouest
+    stay_inside: true
+    acceptance_radius: 1.0
+    hold_time: 0.5
+
+    # ----- Évitement d'obstacles -----
+    safety_radius: 1.5       # m : distance minimale aux obstacles (taille du drone + marge)
+    obstacle_band_below: 1.5 # m : sous l'altitude de vol, ce n'est plus un obstacle
+    obstacle_band_above: 2.0 # m : au-dessus non plus
+    obstacle_max_range: 12.0 # m : portée utilisée de la caméra de profondeur
+    lookahead: 3.0           # m : la consigne avance devant le drone (limite la vitesse)
+    min_hits: 3              # une case doit être vue 3 fois pour devenir un obstacle
+
+    # ----- Évitement 2,5D : passer PAR-DESSUS les obstacles pas trop hauts -----
+    max_climb: 6.0             # m : montée max au-dessus de l'altitude de vol (0 = toujours contourner)
+    vertical_clearance: 1.5    # m de marge au-dessus d'un obstacle survolé
+    climb_weight: 3.0          # 1 m de montée "coûte" 3 m de détour : survoler ou contourner ?
+    camera_vfov_deg: 58.0      # champ vertical de la caméra de profondeur (sommet vu ou non)

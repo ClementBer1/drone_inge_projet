@@ -1,0 +1,38 @@
+# Mission de suivi de personne
+# Utilisation :
+#   ros2 run drone_basics follow_person --ros-args \
+#     --params-file ~/drone_inge_projet/src/drone_basics/config/follow_person.yaml -p use_sim_time:=true
+follow_person:
+  ros__parameters:
+    # ----- Placement du drone -----
+    altitude: 3.0            # m : assez bas pour que la caméra frontale cadre la personne
+    follow_distance: 7.0     # m : à 3 m de haut et 7 m, la personne est au centre de l'image
+    min_distance: 4.0        # m : jamais plus près
+    max_arc_deg: 20.0        # ° : quand elle tourne, le drone glisse autour d'elle par pas de 20°
+                             #     (au lieu de couper en diagonale et de la dépasser)
+    yaw_lead: 0.5            # s : la caméra vise là où elle sera dans 0,5 s
+    lookahead: 4.0           # m : plus grand = le drone réagit plus vite (et va plus vite)
+
+    # ----- Cible perdue -----
+    lost_after: 3.0          # s sans la voir -> considérée perdue
+    chase_time: 6.0          # s de poursuite vers sa position estimée (position + vitesse x temps)
+    scan_step_deg: 50.0      # ° : balayage par pas (tourner, s'arrêter, regarder)
+    scan_dwell: 2.5          # s par pas (le temps de tourner puis de détecter)
+    reacquire_radius: 5.0    # m : rayon (qui grandit avec le temps) pour la retrouver
+    lost_timeout: 20.0       # s perdue -> atterrissage
+
+    # ----- Mission -----
+    duration: 180.0          # s : durée maximale du suivi, puis atterrissage
+    lock_delay: 1.0          # s d'observation avant de choisir la personne la plus proche
+
+    # ----- Évitement d'obstacles -----
+    safety_radius: 1.5
+    obstacle_band_below: 0.8 # à 3 m de vol : rien sous 2,2 m n'est un obstacle
+    obstacle_band_above: 2.0 #   -> les personnes (moins de 2 m) ne sont jamais des obstacles
+    obstacle_max_range: 12.0
+
+    # ----- Évitement 2,5D : passer PAR-DESSUS les obstacles pas trop hauts -----
+    max_climb: 3.0             # m : montée max au-dessus de l'altitude de vol (0 = toujours contourner)
+    vertical_clearance: 1.5    # m de marge au-dessus d'un obstacle survolé
+    climb_weight: 3.0          # 1 m de montée "coûte" 3 m de détour : survoler ou contourner ?
+    camera_vfov_deg: 58.0      # champ vertical de la caméra de profondeur (sommet vu ou non)

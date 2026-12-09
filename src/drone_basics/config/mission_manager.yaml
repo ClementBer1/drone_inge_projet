@@ -1,0 +1,27 @@
+# Gestionnaire de missions (lancé par pilotage.launch.py)
+mission_manager:
+  ros__parameters:
+    altitude: 4.0              # m : altitude par défaut (chaque mission peut la changer)
+    max_range: 80.0            # m : destinations refusées au-delà (sécurité)
+    min_person_distance: 2.5   # m : jamais plus près d'une personne
+    load_map: true             # reprendre la carte des obstacles et le brouillard du vol précédent
+    view_range: 10.0           # m : portée retenue pour le brouillard de guerre
+    camera_hfov_deg: 70.0
+
+    # ----- Navigation : mode rapide (carte connue) -----
+    max_speed: 8.0             # m/s
+    max_accel: 4.0             # m/s²
+    max_lateral_accel: 4.0     # m/s² dans les virages
+    # ----- Navigation : mode prudent (inconnu) -----
+    lookahead: 3.0             # m : la consigne avance devant le drone
+    stuck_timeout: 10.0        # s sans chemin -> abandon de la destination
+
+    # ----- Évitement d'obstacles (2,5D) -----
+    safety_radius: 1.5
+    obstacle_band_below: 1.5
+    obstacle_max_range: 12.0
+    min_hits: 3
+    max_climb: 3.0
+    vertical_clearance: 1.5
+    climb_weight: 3.0
+    camera_vfov_deg: 58.0

@@ -1,0 +1,30 @@
+# Mission « clique pour y aller » : le drone attend en vol et va là où on clique sur la carte 2D.
+# Utilise la carte des obstacles de la dernière search_mission (si elle existe).
+# Utilisation :
+#   ros2 run drone_basics goto_mission --ros-args \
+#     --params-file ~/drone_inge_projet/src/drone_basics/config/goto_mission.yaml -p use_sim_time:=true
+goto_mission:
+  ros__parameters:
+    altitude: 4.0              # m : la même altitude que la mission qui a fait la carte
+    max_range: 60.0            # m : destination refusée au-delà (sécurité)
+
+    # ----- Performances -----
+    max_speed: 6.0             # m/s (un peu moins que le trajet rapide : on pilote "en direct")
+    max_accel: 3.0
+    max_lateral_accel: 3.0
+    max_turn_radius: 6.0
+    gate_tolerance: 1.0
+
+    # ----- Sécurités -----
+    max_tracking_error: 2.0
+    check_ahead: 15.0
+    safety_radius: 1.5
+    obstacle_band_below: 1.5
+    obstacle_band_above: 2.0
+
+    # ----- Évitement 2,5D : passer PAR-DESSUS les obstacles pas trop hauts -----
+    max_climb: 6.0             # m : montée max au-dessus de l'altitude de vol (0 = toujours contourner)
+    vertical_clearance: 1.5    # m de marge au-dessus d'un obstacle survolé
+    climb_weight: 3.0          # 1 m de montée "coûte" 3 m de détour : survoler ou contourner ?
+    camera_vfov_deg: 58.0      # champ vertical de la caméra de profondeur (sommet vu ou non)
+    max_slope: 0.6             # pente max de montée/descente (0,6 = environ 31°)

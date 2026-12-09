@@ -1,0 +1,42 @@
+# Suivre N'IMPORTE QUEL objet désigné au clic dans la vue FPV (boîte, ballon, tache au sol...)
+# 1. lancer cette mission : le drone décolle et attend, sans tourner ;
+# 2. dans la fenêtre « Vue du drone », clic gauche sur l'objet (ou cliquer-glisser pour l'encadrer) ;
+# 3. le drone le suit ; touche c dans la vue FPV pour annuler la cible.
+# Utilisation :
+#   ros2 run drone_basics follow_person --ros-args \
+#     --params-file ~/drone_inge_projet/src/drone_basics/config/follow_cible.yaml -p use_sim_time:=true
+follow_person:
+  ros__parameters:
+    # ----- La cible vient du clic (target_tracker), pas de YOLO -----
+    detections_topic: /target/detections_3d
+    target_class: cible
+    scan_when_idle: false      # attendre le clic au lieu de tourner sur soi-même
+    lock_delay: 0.2            # s : on suit tout de suite l'objet cliqué
+
+    # ----- Placement : la caméra regarde à l'horizontale (pas de nacelle) -----
+    # Un objet AU SOL n'est visible qu'assez loin devant : à 2 m de haut, à plus de 5 m environ
+    altitude: 2.0
+    follow_distance: 7.0
+    min_distance: 6.0
+    max_arc_deg: 20.0
+    yaw_lead: 0.5
+    lookahead: 4.0
+
+    # ----- Cible perdue -----
+    lost_after: 2.0
+    chase_time: 5.0
+    scan_step_deg: 50.0
+    scan_dwell: 2.5
+    reacquire_radius: 6.0
+    lost_timeout: 30.0
+    duration: 300.0
+
+    # ----- Évitement d'obstacles -----
+    safety_radius: 1.5
+    obstacle_band_below: 0.5   # à 2 m de vol : rien sous 1,5 m n'est un obstacle
+    obstacle_band_above: 2.0
+    obstacle_max_range: 12.0
+    max_climb: 3.0
+    vertical_clearance: 1.5
+    climb_weight: 3.0
+    camera_vfov_deg: 58.0

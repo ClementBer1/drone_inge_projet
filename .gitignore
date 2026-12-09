@@ -1,0 +1,40 @@
+# --- Produits de compilation ROS 2 (recréés par colcon build) ---
+build/
+install/
+log/
+
+# --- Python ---
+__pycache__/
+*.pyc
+
+# --- Données personnelles : NE JAMAIS PUBLIER (visages, identités) ---
+visages/
+identites/
+
+# --- Gros fichiers et données de vol (à retélécharger / recréer) ---
+models/
+maps/
+*.npz
+*.npy
+*.pt
+*.onnx
+*.task
+*.bag
+*.db3
+rosbag*/
+
+# --- Sauvegardes créées par les scripts d'installation ---
+*.avant_*
+*.original
+*.tar.gz
+
+# --- Captures et tests ---
+*.png
+*.jpg
+!docs/**/*.png
+!docs/**/*.jpg
+
+# --- Éditeurs ---
+.vscode/
+.idea/
+*.swp
