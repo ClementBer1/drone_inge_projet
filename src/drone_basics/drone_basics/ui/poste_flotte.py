@@ -658,6 +658,13 @@ class FleetStation(QtWidgets.QMainWindow):
         if not hasattr(self, 'table'):
             return                                    # fenêtre en construction
         data, now = self.data, self.data.now()
+        if not getattr(self, 'warned_drones', False) and \
+                all(st['t'] is None for st in data.d.values()):
+            self.started_d = getattr(self, 'started_d', None) or time.monotonic()
+            if time.monotonic() - self.started_d > 10.0:
+                self.warned_drones = True
+                self.log('ATTENTION : rien reçu des drones depuis 10 s. PX4 et '
+                         'swarm.launch.py tournent-ils ? (ros2 topic hz /uav_1/drone/odom)')
         if data.origins_t is None and not getattr(self, 'warned_fusion', False):
             self.started = getattr(self, 'started', None) or time.monotonic()
             if time.monotonic() - self.started > 10.0:

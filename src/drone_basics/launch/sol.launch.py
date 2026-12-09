@@ -11,6 +11,7 @@ Réglages de la radio (portée, pertes, débit...) : config/radio.yaml.
 Options :
     nb_drones:=3          drones uav_1 .. uav_n
     with_station:=false   sans la fenêtre (radio et fusion seulement)
+    use_sim_time:=false   la station suit l'heure réelle (pas /clock)
     map_size:=300.0       côté (m) de la carte fusionnée, centrée sur le départ du drone 1
 """
 import os
@@ -28,7 +29,10 @@ def ground(context):
     n = int(LaunchConfiguration('nb_drones').perform(context))
     drones = ','.join(namespace(i) for i in range(1, n + 1))
     station = LaunchConfiguration('with_station').perform(context).lower() in ('true', '1')
-    sim = {'use_sim_time': True}
+    # La station au sol vit en temps réel (comme une vraie) : elle ne dépend pas de /clock,
+    # donc elle marche même si la simulation est en pause ou lancée après elle.
+    sim = {'use_sim_time': LaunchConfiguration('use_sim_time').perform(context).lower()
+           in ('true', '1')}
     radio_cfg = os.path.join(get_package_share_directory('drone_basics'), 'config', 'radio.yaml')
     actions = [
         Node(package='drone_basics', executable='radio_link', name='radio',
@@ -53,5 +57,7 @@ def generate_launch_description():
                               description='Ouvrir le poste de pilotage de la flotte'),
         DeclareLaunchArgument('map_size', default_value='300.0',
                               description='Côté (m) de la carte fusionnée'),
+        DeclareLaunchArgument('use_sim_time', default_value='false',
+                              description='Station à l\'heure de la simulation (/clock)'),
         OpaqueFunction(function=ground),
     ])
