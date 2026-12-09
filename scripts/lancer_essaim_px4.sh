@@ -25,8 +25,26 @@ PX4="$PX4_DIR/build/px4_sitl_default/bin/px4"
 [ -x "$PX4" ] || { echo "PX4 non compilé : cd $PX4_DIR && make px4_sitl"; exit 1; }
 cd "$PX4_DIR" || exit 1
 
+# Une simulation précédente encore ouverte (Gazebo contenant déjà x500_depth_1...) bloque
+# les nouveaux drones sur « Spawning Gazebo model » : on arrête tout ce qui reste.
+arreter_simulation() {
+  pkill -x px4 2>/dev/null
+  pkill -f "px4_sitl_default/bin/px4" 2>/dev/null
+  pkill -f "gz sim" 2>/dev/null
+  pkill -f "gz-sim" 2>/dev/null
+  pkill -f "ruby.*gz" 2>/dev/null           # « gz sim » est lancé par un script ruby
+}
+if pgrep -f "px4_sitl_default/bin/px4" >/dev/null || pgrep -f "gz sim" >/dev/null; then
+  echo "Une simulation précédente tourne encore : arrêt (PX4 et Gazebo)..."
+  arreter_simulation
+  sleep 3
+  pkill -9 -f "px4_sitl_default/bin/px4" 2>/dev/null
+  pkill -9 -f "gz sim" 2>/dev/null
+  sleep 1
+fi
+
 pids=()
-trap 'echo; echo "Arrêt des drones..."; kill "${pids[@]}" 2>/dev/null; wait; exit 0' INT TERM
+trap 'echo; echo "Arrêt des drones et de Gazebo..."; kill "${pids[@]}" 2>/dev/null; arreter_simulation; wait; exit 0' INT TERM
 
 for n in $(seq 1 "$N"); do
   y=$(( ESPACEMENT * (n - 1) ))
@@ -50,5 +68,12 @@ for n in $(seq 1 "$N"); do
   sleep 3
 done
 
+# Vérification : chaque drone doit être apparu dans Gazebo
+sleep 5
+for n in $(seq 1 "$N"); do
+  if tail -1 "/tmp/px4_$n.log" | grep -q "Spawning Gazebo model"; then
+    echo "ATTENTION : drone $n bloqué à l'apparition dans Gazebo (voir /tmp/px4_$n.log)"
+  fi
+done
 echo "$N drone(s) lancé(s). Journaux : /tmp/px4_<n>.log   (Ctrl+C pour tout arrêter)"
 wait
