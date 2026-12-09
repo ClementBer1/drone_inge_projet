@@ -15,7 +15,8 @@ Chaque drone a sa carte : maps/carte_obstacles_px4_n.npz, maps/brouillard_px4_n.
 
 Options :
     nb_drones:=3            nombre de drones
-    with_detection:=true    YOLO sur chaque drone (gourmand : 1 détecteur par drone)
+    with_detection:=true    réactive YOLO sur chaque drone (désactivé par défaut :
+                            1 détecteur par drone, trop lourd pour le PC)
     detection_rate:=2.0     images analysées par seconde et par drone
     with_map:=false         sans OctoMap (la carte d'évitement reste construite)
     with_gui:=true          carte 2D + vue FPV de CHAQUE drone (2 fenêtres par drone)
@@ -66,7 +67,7 @@ def generate_launch_description():
         ('with_agent', 'true', "Lancer l'agent Micro XRCE-DDS (un seul pour tous les drones)"),
         ('with_cameras', 'true', 'Lancer le pont Gazebo des caméras'),
         ('with_map', 'true', 'Lancer la cartographie 3D OctoMap de chaque drone'),
-        ('with_detection', 'true', 'Lancer la détection YOLO de chaque drone'),
+        ('with_detection', 'false', 'Lancer la détection YOLO de chaque drone (lourd)'),
         ('detection_rate', '2.0', 'Images analysées par seconde et par drone'),
         ('with_gui', 'false', 'Carte 2D + vue FPV de chaque drone'),
         ('use_sim_time', 'true', "Utiliser l'horloge de Gazebo (simulation)"),
