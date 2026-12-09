@@ -15,7 +15,7 @@ ajouter, les informations affichées par la carte 2D (mission_map) :
     mission/path    (nav_msgs/Path)              chemin en cours : drone -> ... -> waypoint
     mission/zone    (geometry_msgs/PolygonStamped) zone de la mission, si elle en a une
     mission/target  (geometry_msgs/PointStamped)  cible suivie, si la mission en a une
-Noms relatifs : avec un namespace (essaim), ils deviennent /px4_1/mission/... etc.
+Noms relatifs : avec un namespace (essaim), ils deviennent /uav_1/mission/... etc.
 """
 
 import math

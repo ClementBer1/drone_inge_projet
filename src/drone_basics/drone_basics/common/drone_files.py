@@ -1,8 +1,8 @@
 """Fichiers propres à chaque drone (carte des obstacles, brouillard de guerre...).
 
-En essaim, chaque drone tourne dans son espace de noms (/px4_1, /px4_2...) et
+En essaim, chaque drone tourne dans son espace de noms (/uav_1, /uav_2...) et
 construit SA carte, dans SON repère (origine = son point de décollage). Ses fichiers
-portent donc son nom :  carte_obstacles.npz  ->  carte_obstacles_px4_1.npz
+portent donc son nom :  carte_obstacles.npz  ->  carte_obstacles_uav_1.npz
 Sans espace de noms (un seul drone), le nom ne change pas.
 """
 

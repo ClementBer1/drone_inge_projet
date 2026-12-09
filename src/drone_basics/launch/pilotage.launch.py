@@ -4,7 +4,7 @@ Un drone, à lancer APRÈS drone.launch.py (avec with_gui:=false) :
     ros2 launch drone_basics pilotage.launch.py
 Essaim, à lancer APRÈS swarm.launch.py :
     ros2 launch drone_basics pilotage.launch.py nb_drones:=3
-    -> un gestionnaire de missions et un poste de pilotage PAR drone (/px4_1, /px4_2...).
+    -> un gestionnaire de missions et un poste de pilotage PAR drone (/uav_1, /uav_2...).
        Altitudes par défaut décalées (4 m, 6 m, 8 m...) pour que les drones, qui ne se
        connaissent pas encore, ne se croisent pas à la même hauteur.
 """

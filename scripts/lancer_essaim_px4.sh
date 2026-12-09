@@ -2,7 +2,7 @@
 # Lance Gazebo et N drones PX4 (x500_depth) côte à côte, chacun sa propre instance PX4.
 #
 # Utilisation : bash lancer_essaim_px4.sh [N]        (N = 3 par défaut)
-#   Drone n (1..N) : instance PX4 n, identifiant MAVLink n+1, topics ROS /px4_n/fmu/...,
+#   Drone n (1..N) : instance PX4 n, identifiant MAVLink n+1, topics ROS /uav_n/fmu/...,
 #                    modèle Gazebo x500_depth_n, posé en (x = 0, y = ESPACEMENT*(n-1)).
 #   Ctrl+C arrête tous les drones (Gazebo se ferme avec le drone 1).
 # HEADLESS=1 bash lancer_essaim_px4.sh 3 : sans la fenêtre 3D de Gazebo (gros gain de
@@ -16,6 +16,10 @@ PX4_DIR=${PX4_DIR:-~/PX4-Autopilot}
 WORLD=${PX4_GZ_WORLD:-baylands}
 ESPACEMENT=${ESPACEMENT:-4}          # m entre deux drones au décollage
 AUTOSTART=4002                      # airframe gz_x500_depth
+# PX4 refuse d'armer sans station sol MAVLink (« Preflight Fail: No connection to the GCS »)
+# quand NAV_DLL_ACT n'est pas à 0. En simulation, les ordres viennent de ROS 2 : on lève
+# cette exigence. (Autre solution : ouvrir QGroundControl, qui se connecte aux N drones.)
+export PX4_PARAM_NAV_DLL_ACT=${PX4_PARAM_NAV_DLL_ACT:-0}
 PX4="$PX4_DIR/build/px4_sitl_default/bin/px4"
 
 [ -x "$PX4" ] || { echo "PX4 non compilé : cd $PX4_DIR && make px4_sitl"; exit 1; }
@@ -26,7 +30,7 @@ trap 'echo; echo "Arrêt des drones..."; kill "${pids[@]}" 2>/dev/null; wait; ex
 
 for n in $(seq 1 "$N"); do
   y=$(( ESPACEMENT * (n - 1) ))
-  echo "Drone $n : instance PX4 $n, position (0, $y), topics /px4_$n/fmu/..."
+  echo "Drone $n : instance PX4 $n, position (0, $y), topics /uav_$n/fmu/..."
   if [ "$n" -eq 1 ]; then
     # Le premier drone démarre Gazebo avec le monde
     PX4_SYS_AUTOSTART=$AUTOSTART PX4_SIM_MODEL=gz_x500_depth PX4_GZ_WORLD=$WORLD \

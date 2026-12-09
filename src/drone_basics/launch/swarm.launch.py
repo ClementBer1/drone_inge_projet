@@ -6,12 +6,12 @@ Utilisation (3 terminaux) :
     3) ros2 launch drone_basics pilotage.launch.py nb_drones:=3     (1 poste par drone)
 Une seule fois avant : bash ~/drone_inge_projet/scripts/preparer_essaim_px4.sh
 
-Drone n (n = 1..nb_drones) = instance PX4 n, espace de noms /px4_n :
-    /px4_n/fmu/...          topics PX4
-    /px4_n/drone/odom ...   topics du projet
-    /px4_n/mission/...      ordres et état des missions
-    /px4_n/tf               son arbre TF (odom = son point de décollage)
-Chaque drone a sa carte : maps/carte_obstacles_px4_n.npz, maps/brouillard_px4_n.npz.
+Drone n (n = 1..nb_drones) = instance PX4 n, espace de noms /uav_n :
+    /uav_n/fmu/...          topics PX4
+    /uav_n/drone/odom ...   topics du projet
+    /uav_n/mission/...      ordres et état des missions
+    /uav_n/tf               son arbre TF (odom = son point de décollage)
+Chaque drone a sa carte : maps/carte_obstacles_uav_n.npz, maps/brouillard_uav_n.npz.
 
 Options :
     nb_drones:=3            nombre de drones
@@ -52,7 +52,7 @@ def the_drones(context):
     config_dir = os.path.join(get_package_share_directory('drone_basics'), 'config')
     n = int(value(context, 'nb_drones'))
     actions = [LogInfo(msg=f'Essaim : {n} drone(s), espaces de noms '
-                           + ', '.join(f'/px4_{i}' for i in range(1, n + 1)))]
+                           + ', '.join(f'/uav_{i}' for i in range(1, n + 1)))]
     for i in range(1, n + 1):
         actions += drone_actions(
             i, config_dir, world=value(context, 'world'),

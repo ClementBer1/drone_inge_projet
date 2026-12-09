@@ -1,12 +1,13 @@
 """Briques de lancement communes à drone.launch.py (1 drone) et swarm.launch.py (essaim).
 
 Un drone = une instance PX4 n (lancée avec `px4 -i n`) :
-  - ses topics PX4 sont sous /px4_n/fmu/... (sous /fmu/... pour l'instance 0) ;
+  - ses topics PX4 sont sous /uav_n/fmu/... (sous /fmu/... pour l'instance 0) :
+    c'est le nom que PX4 choisit lui-même (journal : « rt/uav_1/fmu/out/... ») ;
   - son identifiant MAVLink est n + 1 (paramètre target_system des missions) ;
   - son modèle Gazebo s'appelle x500_depth_n.
-Tous les nœuds du drone tournent dans l'espace de noms /px4_n : leurs topics relatifs
-(drone/odom, mission/status...) deviennent /px4_n/drone/odom, /px4_n/mission/status...
-Chaque drone a aussi SON arbre TF (/px4_n/tf) avec les noms habituels odom, base_link,
+Tous les nœuds du drone tournent dans l'espace de noms /uav_n : leurs topics relatifs
+(drone/odom, mission/status...) deviennent /uav_n/drone/odom, /uav_n/mission/status...
+Chaque drone a aussi SON arbre TF (/uav_n/tf) avec les noms habituels odom, base_link,
 camera_link : son repère odom part de SON point de décollage, il construit SA carte.
 
 Pour ajouter un nœud à chaque drone : une ligne dans BASE_NODES ou ANALYSIS_NODES.
@@ -47,8 +48,8 @@ CAMERA_X, CAMERA_Y, CAMERA_Z = 0.13233, 0.0, 0.26078
 
 
 def namespace(instance):
-    """Espace de noms ROS de l'instance PX4 n, comme PX4 le choisit : '' pour 0."""
-    return f'px4_{instance}' if instance > 0 else ''
+    """Espace de noms ROS de l'instance PX4 n, comme PX4 le choisit (uav_n) : '' pour 0."""
+    return f'uav_{instance}' if instance > 0 else ''
 
 
 def bridge_config(world, instance, depth_scoped):

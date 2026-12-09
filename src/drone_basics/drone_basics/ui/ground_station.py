@@ -159,7 +159,7 @@ class GroundStation(QtWidgets.QMainWindow):
                                  latched)
         self.pois = []
         self.flying = False
-        name = drone_name(tele)                       # 'px4_1'... en essaim, '' sinon
+        name = drone_name(tele)                       # 'uav_1'... en essaim, '' sinon
         self.setWindowTitle(f'Poste de pilotage du drone {name}'.strip())
         self.resize(1700, 980)
 
