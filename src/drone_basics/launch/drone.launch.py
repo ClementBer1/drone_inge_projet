@@ -9,6 +9,7 @@ Options :
     with_agent:=false     seulement si un agent Micro XRCE-DDS tourne déjà ailleurs
     with_cameras:=false   sans le pont des caméras (plus léger, pas de carte)
     with_map:=false       sans la cartographie 3D OctoMap
+    with_analysis:=false  sans visages, personnes, cibles ni Kalman (plus léger)
     use_sim_time:=false   sur un vrai drone (horloge du PC au lieu de celle de Gazebo)
     sigma_accel:=1.0      réglage du filtre de Kalman
     depth_scoped:=true    si le modèle PX4 a été corrigé par scripts/preparer_essaim_px4.sh
@@ -42,7 +43,7 @@ def the_drone(context):
         octomap=true(context, 'with_map'), detection=true(context, 'with_detection'),
         gui=true(context, 'with_gui'),
         sigma_accel=float(LaunchConfiguration('sigma_accel').perform(context)),
-        depth_scoped=true(context, 'depth_scoped'))
+        depth_scoped=true(context, 'depth_scoped'), analysis=true(context, 'with_analysis'))
 
 
 def generate_launch_description():
@@ -64,6 +65,8 @@ def generate_launch_description():
                               description="Utiliser l'horloge de Gazebo (simulation)"),
         DeclareLaunchArgument('sigma_accel', default_value='0.5',
                               description='Bruit accéléromètre du filtre de Kalman (m/s²)'),
+        DeclareLaunchArgument('with_analysis', default_value='true',
+                              description='Analyse : visages, personnes, cibles, Kalman'),
         DeclareLaunchArgument('world', default_value='baylands',
                               description='Nom du monde Gazebo (PX4_GZ_WORLD)'),
         DeclareLaunchArgument('depth_scoped', default_value='false',

@@ -5,6 +5,8 @@
 #   Drone n (1..N) : instance PX4 n, identifiant MAVLink n+1, topics ROS /px4_n/fmu/...,
 #                    modèle Gazebo x500_depth_n, posé en (x = 0, y = ESPACEMENT*(n-1)).
 #   Ctrl+C arrête tous les drones (Gazebo se ferme avec le drone 1).
+# HEADLESS=1 bash lancer_essaim_px4.sh 3 : sans la fenêtre 3D de Gazebo (gros gain de
+#   calcul ; les drones restent visibles sur la carte des postes de pilotage).
 # Prérequis : PX4 déjà compilé (make px4_sitl) et scripts/preparer_essaim_px4.sh lancé.
 # Puis :  ros2 launch drone_basics swarm.launch.py nb_drones:=N
 #         ros2 launch drone_basics pilotage.launch.py nb_drones:=N

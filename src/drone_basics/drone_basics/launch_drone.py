@@ -9,7 +9,7 @@ Tous les nœuds du drone tournent dans l'espace de noms /px4_n : leurs topics re
 Chaque drone a aussi SON arbre TF (/px4_n/tf) avec les noms habituels odom, base_link,
 camera_link : son repère odom part de SON point de décollage, il construit SA carte.
 
-Pour ajouter un nœud à chaque drone : une ligne dans la liste NODES ci-dessous.
+Pour ajouter un nœud à chaque drone : une ligne dans BASE_NODES ou ANALYSIS_NODES.
 """
 
 import os
@@ -20,20 +20,24 @@ from launch.actions import GroupAction
 from launch_ros.actions import Node, PushRosNamespace, SetRemap
 
 # ---------- Les nœuds du projet : (nom de l'exécutable, paramètres) ----------
-NODES = [
-    # Capteurs
+# BASE : indispensables au vol, à l'évitement d'obstacles et aux postes de pilotage.
+BASE_NODES = [
     ('imu_reader', {}),
     ('gps_reader', {}),
     ('battery_reader', {}),
     ('odometry_reader', {}),
-    # Traitement
-    ('kalman_node', {}),                       # sigma_accel ajouté au lancement
     ('cloud_filter', {'step': 4, 'min_range': 0.3}),
+]
+# ANALYSE : personnes, visages, cibles, filtre de Kalman. Gourmands ; désactivables
+# (with_analysis:=false) quand le PC n'arrive pas à suivre, en essaim surtout.
+ANALYSIS_NODES = [
+    ('kalman_node', {}),                       # sigma_accel ajouté au lancement
     ('object_locator', {'classes': 'person,car,truck', 'max_yaw_rate': 1.2}),
     ('face_detector', {'image_topic': 'drone/camera/image_raw', 'publish_image': False}),
     ('person_identifier', {}),
     ('target_tracker', {}),
 ]
+NODES = BASE_NODES + ANALYSIS_NODES
 
 # ---------- Position de la caméra OAK-D Lite sur le drone x500_depth ----------
 # Repère du drone (base_link) : x vers l'avant, y vers la gauche, z vers le haut.
@@ -87,7 +91,7 @@ def in_namespace(ns, actions):
 
 def drone_actions(instance, config_dir, world='baylands', sim_time=True, cameras=True,
                   octomap=True, detection=True, gui=False, sigma_accel=0.5,
-                  detection_rate=5.0, depth_scoped=False):
+                  detection_rate=5.0, depth_scoped=False, analysis=True):
     """Toutes les actions de lancement d'UN drone (sans l'agent ni l'horloge, communs)."""
     sim = {'use_sim_time': sim_time}
     actions = []
@@ -131,7 +135,7 @@ def drone_actions(instance, config_dir, world='baylands', sim_time=True, cameras
                                 parameters=[sim], output='screen'))
 
     # Les nœuds du projet
-    for name, params in NODES:
+    for name, params in (NODES if analysis else BASE_NODES):
         if name == 'kalman_node':
             params = {**params, 'sigma_accel': float(sigma_accel)}
         actions.append(Node(package='drone_basics', executable=name, name=name,

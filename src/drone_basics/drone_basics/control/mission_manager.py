@@ -896,7 +896,9 @@ class MissionManager(WaypointMission):
 
     # ---------- Affichage (carte, poste de pilotage) ----------
     def publish_status(self):
-        if self.state == State.WAIT_ODOM:
+        if self.state == State.WAIT_ODOM and self.home is None:
+            text = 'WAIT_ODOM | pas de position du drone : décollage impossible (PX4 relié ?)'
+        elif self.state == State.WAIT_ODOM:
             text = 'WAIT_ODOM | au sol : choisis une mission'
         elif self.state == State.MISSION and self.climbing:
             text = 'MISSION | décollage'

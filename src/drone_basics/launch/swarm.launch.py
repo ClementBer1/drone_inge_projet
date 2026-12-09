@@ -18,7 +18,10 @@ Options :
     with_detection:=true    réactive YOLO sur chaque drone (désactivé par défaut :
                             1 détecteur par drone, trop lourd pour le PC)
     detection_rate:=2.0     images analysées par seconde et par drone
-    with_map:=false         sans OctoMap (la carte d'évitement reste construite)
+    Par défaut l'essaim est ALLÉGÉ : seulement le vol, l'évitement d'obstacles, la carte
+    d'évitement et le brouillard de guerre de chaque drone. Pour réactiver :
+    with_map:=true          OctoMap (carte 3D) de chaque drone
+    with_analysis:=true     visages, personnes, cible désignée en FPV, filtre de Kalman
     with_gui:=true          carte 2D + vue FPV de CHAQUE drone (2 fenêtres par drone)
     with_agent:=false       si un agent Micro XRCE-DDS tourne déjà (un seul pour tous)
     depth_scoped:=false     modèle PX4 non corrigé : NE marche PAS à plusieurs drones
@@ -57,7 +60,7 @@ def the_drones(context):
             octomap=true(context, 'with_map'), detection=true(context, 'with_detection'),
             gui=true(context, 'with_gui'), sigma_accel=float(value(context, 'sigma_accel')),
             detection_rate=float(value(context, 'detection_rate')),
-            depth_scoped=true(context, 'depth_scoped'))
+            depth_scoped=true(context, 'depth_scoped'), analysis=true(context, 'with_analysis'))
     return actions
 
 
@@ -66,7 +69,8 @@ def generate_launch_description():
         ('nb_drones', '3', 'Nombre de drones (instances PX4 1..n)'),
         ('with_agent', 'true', "Lancer l'agent Micro XRCE-DDS (un seul pour tous les drones)"),
         ('with_cameras', 'true', 'Lancer le pont Gazebo des caméras'),
-        ('with_map', 'true', 'Lancer la cartographie 3D OctoMap de chaque drone'),
+        ('with_map', 'false', 'Lancer la cartographie 3D OctoMap de chaque drone (lourd)'),
+        ('with_analysis', 'false', 'Visages, personnes, cibles, Kalman sur chaque drone (lourd)'),
         ('with_detection', 'false', 'Lancer la détection YOLO de chaque drone (lourd)'),
         ('detection_rate', '2.0', 'Images analysées par seconde et par drone'),
         ('with_gui', 'false', 'Carte 2D + vue FPV de chaque drone'),
